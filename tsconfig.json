@@ -5,6 +5,8 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
+    // O domínio (src/domain) também roda nas Edge Functions (Deno), que exigem a extensão .ts.
+    "allowImportingTsExtensions": true,
     "paths": {
       "@/*": ["./src/*"]
     }

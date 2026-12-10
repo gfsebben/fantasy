@@ -23,6 +23,7 @@ npm start                     # app (Expo)
 | `npm run typecheck` | TypeScript estrito |
 | `npm test` | Vitest (regras de jogo e código puro) |
 | `npm run db:reset` | Recria o banco local a partir das migrações |
+| `npm run replay -- --data <pasta>` | Passa a temporada 2026 inteira pelo pipeline do banco (scouts → pontuação → preços) em memória |
 | `npm run simulate -- --data <pasta>` | Roda a temporada inteira com os JSONs de jogos da Sportmonks (`<pasta>/fixtures/*.json`) e gera o relatório de calibração (`--out relatorio.md`, `--sg-min-minutes N`) |
 | `npm run db:test:plain` | Aplica as migrações num Postgres comum (sem Docker) e roda as verificações de RLS e da trava de mercado. Use `DATABASE_URL=...` |
 
@@ -36,7 +37,7 @@ src/domain/game/    motor de pontuação: scouts, capitão, banco, reserva de lu
 scripts/            simulação da temporada (calibração da tabela e da valorização)
 src/lib/            cliente Supabase
 supabase/migrations esquema do banco (núcleo da seção 8 + RLS + pontuação 2027)
-supabase/functions  Edge Functions (importador Sportmonks, ainda esqueleto)
+supabase/functions  Edge Functions: import-sportmonks (calendário, clubes, jogadores) e score-round (parciais, consolidação, preços)
 ```
 
 ## Segredos

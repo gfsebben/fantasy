@@ -82,12 +82,16 @@ describe('validateLineup', () => {
     expect(codes).toEqual(expect.arrayContaining(['captain_not_starter', 'luxury_not_on_bench', 'duplicate_bench_position', 'duplicate_player']));
   });
 
-  it('saldo: soma titulares e técnico, reservas não contam', () => {
+  it('saldo: soma titulares, técnico e reservas (banco pago)', () => {
     const prices = new Map<PlayerId, number>();
-    for (const p of [...base.starters, ...base.bench]) prices.set(p.playerId, 8.33);
+    for (const p of base.starters) prices.set(p.playerId, 8.33);
+    for (const p of base.bench) prices.set(p.playerId, 4);
     prices.set(50, 8.37);
-    expect(validateLineup(base, { balance: 100, prices })).toEqual([]); // 11 × 8,33 + 8,37 = 100,00
-    expect(validateLineup(base, { balance: 99.99, prices })).toEqual([{ code: 'over_budget', cost: 100, balance: 99.99 }]);
+    expect(validateLineup(base, { balance: 120, prices })).toEqual([]); // 11 × 8,33 + 8,37 + 5 × 4 = 120,00
+    expect(validateLineup(base, { balance: 119.99, prices })).toEqual([{ code: 'over_budget', cost: 120, balance: 119.99 }]);
+    prices.delete(29);
+    expect(validateLineup(base, { balance: 200, prices }).map((e) => e.code)).toContain('missing_price');
+    prices.set(29, 4);
     prices.delete(50);
     expect(validateLineup(base, { balance: 100, prices }).map((e) => e.code)).toContain('missing_price');
   });

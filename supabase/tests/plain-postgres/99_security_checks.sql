@@ -56,7 +56,7 @@ commit;
 
 reset role;
 update public.league_invites set code = 'convite-teste' where league_id = 1;
-select pg_temp.check((select balance = 100 from public.teams where id = 1), 'saldo inicial vem da temporada');
+select pg_temp.check((select balance = 125 from public.teams where id = 1), 'saldo inicial vem da temporada (G$ 125 em 2027)');
 select pg_temp.check((select purchase_price = 12.5 and position = 'ATA' from public.lineup_players where player_id = 2), 'preço e posição carimbados pelo servidor');
 select pg_temp.check((select role = 'owner' from public.league_members where league_id = 1), 'dono entra na própria liga');
 
@@ -99,9 +99,49 @@ select pg_temp.check((select count(*) = 1 from public.lineups), 'escalação vis
 commit;
 reset role;
 
+-- Ranking pré-calculado (migração 20261210240000): só rodada final conta; liga só para membros
+insert into auth.users (id, raw_user_meta_data) values ('33333333-3333-3333-3333-333333333333', '{"name":"Caio"}');
+begin;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+insert into public.teams (season_id, name) values (1, 'Time da Bia');
+commit;
+reset role;
+insert into public.team_round_scores (team_id, round_id, points, status)
+  select id, 1, case when name = 'Time da Bia' then 70 else 50 end, 'final' from public.teams;
+insert into public.team_round_scores (team_id, round_id, points, status)
+  select id, 2, 99, 'partial' from public.teams where name = 'Time da Ana';
+select pg_temp.check(public.refresh_season_ranking(1) = 2, 'ranking geral recalculado');
+select pg_temp.check((select total_points = 70 and rank = 1 from public.team_season_scores s join public.teams t on t.id = s.team_id where t.name = 'Time da Bia'), 'Bia lidera o ranking geral');
+select pg_temp.check((select total_points = 50 and rank = 2 and rounds_scored = 1 and last_round_points = 50 from public.team_season_scores s join public.teams t on t.id = s.team_id where t.name = 'Time da Ana'), 'parcial não entra no ranking');
+begin;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select pg_temp.check((select count(*) = 2 from public.season_ranking where season_id = 1), 'membro vê o ranking geral');
+select pg_temp.check((select string_agg(team_name || ':' || rank, ',' order by rank) = 'Time da Bia:1,Time da Ana:2' from public.league_ranking where league_id = 1), 'ranking da liga para membro');
+commit;
+reset role;
+begin;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select pg_temp.check((select count(*) = 0 from public.league_ranking), 'quem não é da liga não vê o ranking dela');
+commit;
+reset role;
+update public.team_round_scores set patrimony_variation = 3.5 where round_id = 1;
+update public.team_round_scores set patrimony_variation = 99 where round_id = 2;
+select pg_temp.check(public.apply_team_balances(1) = 2, 'patrimônio recalculado');
+select pg_temp.check((select bool_and(balance = 128.5) from public.teams), 'patrimônio = saldo inicial + variações das rodadas finais');
+select pg_temp.check(public.apply_team_balances(1) = 2 and (select bool_and(balance = 128.5) from public.teams), 'recalcular não duplica');
+select pg_temp.expect_error($$select public.apply_team_balances(1)$$,
+  '22222222-2222-2222-2222-222222222222', 'permission denied');
+select pg_temp.expect_error($$select public.refresh_season_ranking(1)$$,
+  '22222222-2222-2222-2222-222222222222', 'permission denied');
+select pg_temp.expect_error($$insert into public.team_season_scores (season_id, team_id, rank) values (1, 1, 1)$$,
+  '22222222-2222-2222-2222-222222222222', 'permission denied');
+select pg_temp.expect_error($$update public.player_prices set min_to_value = 0$$,
+  '22222222-2222-2222-2222-222222222222', 'permission denied');
+
 -- Exclusão de conta pelo servidor funciona mesmo com o mercado fechado (LGPD/Apple)
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
-select pg_temp.check((select count(*) = 0 from public.teams), 'conta excluída apaga o time');
+select pg_temp.check((select count(*) = 0 from public.teams where name = 'Time da Ana'), 'conta excluída apaga o time');
+select pg_temp.check((select count(*) = 1 from public.team_season_scores), 'conta excluída sai do ranking');
 
 -- Configuração da temporada 2027 (decisões do Gabriel)
 select pg_temp.check((select market_close_minutes_before = 30 from public.seasons where year = 2027), 'mercado de 2027 fecha 30 min antes');

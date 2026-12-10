@@ -1,9 +1,9 @@
 // Regras de jogo decididas pelo Gabriel (10/12/2026). Mudar só com aprovação dele.
 // Os pontos de cada scout NÃO ficam aqui: vêm de scoring_rules no banco.
 
-import type { LineupRules } from './lineup';
-import type { ScoutConfig } from './scouts';
-import type { InitialPriceConfig, ValuationConfig } from './valuation';
+import type { LineupRules } from './lineup.ts';
+import type { ScoutConfig } from './scouts.ts';
+import type { InitialPriceConfig, ValuationConfig } from './valuation.ts';
 
 export const LINEUP_RULES: LineupRules = {
   captainMultiplier: 1.5,

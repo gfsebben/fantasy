@@ -12,6 +12,8 @@ export const INCLUDES = {
   teams: 'coaches.coach',
   squad: 'player',
   fixturesList: 'participants;scores;periods',
+  /** Jogo com scouts por jogador (pontuação). Mesmo formato do dump em disco. */
+  fixtureStats: 'participants;scores;state;lineups.details;lineups.player;lineups.detailedposition',
 } as const;
 
 export class SportmonksError extends Error {

@@ -1,11 +1,14 @@
 // ImportDb em memória para testes: imita INSERT ... ON CONFLICT do Postgres
 // (id gerado, defaults das colunas e unique das chaves usadas pelo importador).
 
-import type { ImportDb, Row } from './importer.ts';
+import type { Row, ScoringDb } from './importer.ts';
 
 const DEFAULTS: Record<string, Row> = {
   players: { position_source: 'sportmonks', is_active: true, club_id: null, position: null },
-  matches: { stats_status: 'partial', finished_at: null, consolidated_at: null },
+  matches: { stats_status: 'partial', finished_at: null, consolidated_at: null, home_score: null, away_score: null },
+  match_player_stats: { raw_stats: {}, scouts: {}, status: 'partial', started: false, minutes_played: 0 },
+  player_prices: { variation: 0, min_to_value: null },
+  team_round_scores: { entries: [] },
   rounds: { status: 'scheduled' },
   clubs: { primary_color: null, secondary_color: null },
   seasons: { is_current: false, sportmonks_season_id: null },
@@ -19,12 +22,18 @@ const UNIQUES: Record<string, string[][]> = {
   players: [['sportmonks_player_id'], ['sportmonks_coach_id']],
   matches: [['sportmonks_fixture_id']],
   raw_payloads: [['source', 'entity', 'external_id', 'payload_sha256']],
+  match_player_stats: [['match_id', 'player_id']],
+  player_round_scores: [['player_id', 'round_id']],
+  player_prices: [['player_id', 'round_id']],
+  team_round_scores: [['team_id', 'round_id']],
 };
 
-export class MemoryDb implements ImportDb {
+export class MemoryDb implements ScoringDb {
   readonly tables: Record<string, Row[]> = {};
   private nextId = 1;
   writes = 0;
+  /** Chamadas de rpc, para os testes conferirem. */
+  readonly rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
 
   rows(table: string): Row[] {
     return (this.tables[table] ??= []);
@@ -39,6 +48,18 @@ export class MemoryDb implements ImportDb {
 
   async selectAll(table: string, columns: string): Promise<Row[]> {
     return this.rows(table).map((r) => project(r, columns));
+  }
+
+  async selectEq(table: string, column: string, value: string | number, columns: string, orderBy: string): Promise<Row[]> {
+    return this.rows(table)
+      .filter((r) => r[column] != null && String(r[column]) === String(value))
+      .sort((a, b) => Number(a[orderBy]) - Number(b[orderBy]))
+      .map((r) => project(r, columns));
+  }
+
+  async rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+    this.rpcCalls.push({ fn, args });
+    return null;
   }
 
   async upsert(table: string, rows: readonly Row[], onConflict: string, opts?: { ignoreDuplicates?: boolean }): Promise<void> {
