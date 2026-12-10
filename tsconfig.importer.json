@@ -1,0 +1,18 @@
+{
+  // Typecheck do importador da Sportmonks (código compartilhado com a Edge Function, que roda
+  // no Deno e importa com extensão .ts) e dos scripts Node que carregam o dump.
+  // O index.ts da Edge Function usa APIs do Deno e fica de fora.
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
+    "lib": ["es2022", "dom"],
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["supabase/functions/_shared/**/*.ts", "scripts/**/*.ts"]
+}

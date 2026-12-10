@@ -8,7 +8,7 @@ export default defineConfig({
   },
   test: {
     // Regras de jogo e código puro. Nada de React Native aqui.
-    include: ['src/**/*.test.ts', 'supabase/functions/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'supabase/functions/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
   },
 });

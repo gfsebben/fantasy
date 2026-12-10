@@ -49,3 +49,8 @@ yarn-error.*
 supabase/.temp/
 supabase/.branches/
 supabase/functions/.env
+
+# Dados brutos da Sportmonks (licenciados, fora do git; ver docs/sportmonks-data.md)
+data/
+__pycache__/
+*.pyc
