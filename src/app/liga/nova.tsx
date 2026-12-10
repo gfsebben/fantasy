@@ -48,8 +48,7 @@ export default function NewLeagueScreen() {
         />
         <Button title="Criar liga" variant="accent" loading={busy} onPress={create} />
         <Text style={styles.small}>
-          A pontuação da liga é a soma das rodadas do Brasileirão, igual ao ranking geral. Quem entra depois
-          leva os pontos das rodadas que já jogou.
+          Todo mundo começa zerado na liga: contam só as rodadas a partir de quando cada um entrou.
         </Text>
       </ScrollView>
     </KeyboardAvoidingView>
