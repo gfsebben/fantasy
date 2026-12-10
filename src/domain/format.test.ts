@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCountdown, formatDateTimeBR, formatGinga, formatNumber, formatPoints, formatVariation } from './format';
+import {
+  formatCountdown,
+  formatDateTimeBR,
+  formatDateTimeInputBR,
+  formatGinga,
+  formatNumber,
+  formatPoints,
+  formatVariation,
+  parseDateTimeBR,
+} from './format';
 
 describe('format', () => {
   it('formata gingas no padrão brasileiro', () => {
@@ -37,5 +46,29 @@ describe('format', () => {
     expect(formatDateTimeBR('2027-01-27T22:30:00Z')).toBe('qua, 27/01 às 19h30');
     // Meia-noite UTC ainda é o dia anterior em Brasília.
     expect(formatDateTimeBR('2027-01-28T01:00:00Z')).toBe('qua, 27/01 às 22h00');
+  });
+});
+
+describe('datas editáveis (Brasília)', () => {
+  it('formata para o campo', () => {
+    expect(formatDateTimeInputBR('2027-01-27T22:30:00Z')).toBe('27/01/2027 19:30');
+    expect(formatDateTimeInputBR('2027-02-01T02:15:00Z')).toBe('31/01/2027 23:15');
+  });
+
+  it('lê com e sem ano, com ":" ou "h"', () => {
+    expect(parseDateTimeBR('27/01/2027 19:30', '2026-12-10T00:00:00Z')).toBe('2027-01-27T22:30:00.000Z');
+    expect(parseDateTimeBR('27/01 19h30', '2027-01-20T12:00:00Z')).toBe('2027-01-27T22:30:00.000Z');
+    expect(parseDateTimeBR(' 31/01/2027 23:15 ', '2027-01-01T00:00:00Z')).toBe('2027-02-01T02:15:00.000Z');
+  });
+
+  it('volta o mesmo valor que formatou', () => {
+    const iso = '2027-03-05T00:05:00.000Z';
+    expect(parseDateTimeBR(formatDateTimeInputBR(iso), iso)).toBe(iso);
+  });
+
+  it('recusa datas inválidas', () => {
+    expect(parseDateTimeBR('31/02/2027 10:00', '2027-01-01T00:00:00Z')).toBeNull();
+    expect(parseDateTimeBR('27/01/2027 24:00', '2027-01-01T00:00:00Z')).toBeNull();
+    expect(parseDateTimeBR('amanhã', '2027-01-01T00:00:00Z')).toBeNull();
   });
 });

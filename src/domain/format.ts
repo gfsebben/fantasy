@@ -62,3 +62,30 @@ export function formatDateTimeBR(iso: string): string {
   const mi = String(d.getUTCMinutes()).padStart(2, '0');
   return `${WEEKDAYS[d.getUTCDay()]}, ${dd}/${mm} às ${hh}h${mi}`;
 }
+
+/** "27/01/2027 19:30" no horário de Brasília (para campos editáveis). */
+export function formatDateTimeInputBR(iso: string): string {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600 * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/**
+ * Lê "27/01/2027 19:30", "27/01 19:30" ou "27/01 19h30" (horário de Brasília) e devolve ISO em UTC.
+ * Sem ano, usa o ano de `referenceIso`. Retorna null se a data não existir.
+ */
+export function parseDateTimeBR(input: string, referenceIso: string): string | null {
+  const m = /^\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s+(\d{1,2})[:h](\d{2})\s*$/i.exec(input);
+  if (!m) return null;
+  const [, dd, mm, yyyy, hh, mi] = m;
+  const year = yyyy ? Number(yyyy) : new Date(new Date(referenceIso).getTime() - 3 * 3600 * 1000).getUTCFullYear();
+  const day = Number(dd);
+  const month = Number(mm);
+  const hour = Number(hh);
+  const minute = Number(mi);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59) return null;
+  const utc = Date.UTC(year, month - 1, day, hour + 3, minute);
+  const check = new Date(utc - 3 * 3600 * 1000);
+  if (check.getUTCDate() !== day || check.getUTCMonth() !== month - 1) return null;
+  return new Date(utc).toISOString();
+}

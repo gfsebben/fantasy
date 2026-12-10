@@ -1,9 +1,11 @@
 -- Golaço FG · administração mínima pelo app (CLAUDE.md, seção 4): quando a Sportmonks não traz
 -- detailed_position, um admin define a posição do jogador.
+-- app_admins, is_admin() e am_i_admin() são idênticos aos da migração 20261210260000_admin_rounds.sql
+-- (motor); aqui ficam idempotentes para funcionar em qualquer ordem.
 -- Quem é admin: linha em app_admins, inserida à mão no SQL Editor (nunca pelo app):
 --   insert into public.app_admins (user_id) select id from auth.users where email = '<e-mail>';
 
-create table public.app_admins (
+create table if not exists public.app_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
   created_at timestamptz not null default now()
 );

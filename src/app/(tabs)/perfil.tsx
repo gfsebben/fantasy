@@ -115,6 +115,9 @@ export default function ProfileScreen() {
         {isAdmin ? (
           <View style={styles.card}>
             <Text style={styles.overline}>Administração</Text>
+            <Link href="/admin/rodadas" style={styles.link}>
+              Horários das rodadas
+            </Link>
             <Link href="/admin/posicoes" style={styles.link}>
               Jogadores sem posição
             </Link>

@@ -84,6 +84,7 @@ function RootNavigator() {
         <Stack.Screen name="ranking" />
         <Stack.Screen name="rodada" />
         <Stack.Screen name="admin/posicoes" />
+        <Stack.Screen name="admin/rodadas" />
       </Stack.Protected>
 
       {/* Abertas: link de convite e política de privacidade (a loja exige acesso sem login) */}
