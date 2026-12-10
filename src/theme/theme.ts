@@ -17,6 +17,8 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 
+import { currency } from '@/domain/format';
+
 /** Passe para useFonts(fontAssets) no layout raiz do Expo Router. */
 export const fontAssets = {
   BricolageGrotesque_600SemiBold,
@@ -143,6 +145,9 @@ export const shadows = {
   card: { shadowColor: '#10201A', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
 } as const;
 
-export const theme = { palette, colors, clubColors, fonts, typography, spacing, radii, touch, sizes, shadows } as const;
+/** Moeda virtual do jogo. Formatação em src/domain/format.ts (testada). */
+export { currency, formatGinga } from '@/domain/format';
+
+export const theme = { palette, colors, clubColors, fonts, typography, spacing, radii, currency, touch, sizes, shadows } as const;
 export type Theme = typeof theme;
 export default theme;

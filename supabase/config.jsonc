@@ -282,13 +282,18 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Login por e-mail com código de 6 dígitos (o app não usa link mágico).
+      // Os dois modelos precisam mostrar {{ .Token }}. Em produção, copiar o mesmo texto no painel.
+      "template": {
+        "magic_link": {
+          "subject": "Seu código para entrar no Golaço FG",
+          "content_path": "./supabase/templates/email-code.html"
+        },
+        "confirmation": {
+          "subject": "Seu código para entrar no Golaço FG",
+          "content_path": "./supabase/templates/email-code.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
@@ -379,9 +384,19 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // Login com Google (app e web). Client IDs e segredo no painel do Supabase em produção.
+      // Desligado no ambiente local (precisa das credenciais); ligar no painel de produção.
+      "google": {
+        "enabled": false,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "skip_nonce_check": true
+      },
+      // Entrar com Apple: exigido pela Apple (diretriz 4.8) porque o app oferece login com Google.
+      // client_id = bundle identifier do app iOS (login nativo com signInWithIdToken).
       "apple": {
         "enabled": false,
-        "client_id": "",
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID)",
         // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
         "secret": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
         // Overrides the default auth callback URL derived from auth.external_url.
