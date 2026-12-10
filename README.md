@@ -1,0 +1,48 @@
+# Golaço FG
+
+Fantasy game do Brasileirão. Plano, regras e roteiro em [CLAUDE.md](CLAUDE.md).
+
+## Requisitos
+
+- Node 22+
+- Docker (para o Supabase local)
+
+## Primeiros passos
+
+```bash
+npm install
+cp .env.example .env          # preencha com os dados do `npm run db:start`
+npm run db:start              # sobe o Supabase local e aplica as migrações
+npm start                     # app (Expo)
+```
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `npm run typecheck` | TypeScript estrito |
+| `npm test` | Vitest (regras de jogo e código puro) |
+| `npm run db:reset` | Recria o banco local a partir das migrações |
+| `npm run db:test:plain` | Aplica as migrações num Postgres comum (sem Docker) e roda as verificações de RLS e da trava de mercado. Use `DATABASE_URL=...` |
+
+## Estrutura
+
+```
+src/app/            telas (Expo Router)
+src/theme/          tokens de design (Direção A · Arquibancada)
+src/domain/         regras de jogo puras, com testes
+src/lib/            cliente Supabase
+supabase/migrations esquema do banco (núcleo da seção 8 + RLS + pontuação 2027)
+supabase/functions  Edge Functions (importador Sportmonks, ainda esqueleto)
+```
+
+## Segredos
+
+Nada de segredo no repositório. `.env` está no `.gitignore`. A chave da Sportmonks e a
+`service_role` só existem no servidor (`supabase secrets set`), nunca no app.
+
+## Ao criar tabelas novas
+
+O Supabase dá permissão total a `anon` e `authenticated` em tabelas novas do schema `public`.
+Toda migração que cria tabela deve ligar o RLS e ajustar os `grant`s de coluna, como em
+`supabase/migrations/20261210190100_security.sql`.
