@@ -23,6 +23,7 @@ npm start                     # app (Expo)
 | `npm run typecheck` | TypeScript estrito |
 | `npm test` | Vitest (regras de jogo e código puro) |
 | `npm run db:reset` | Recria o banco local a partir das migrações |
+| `npm run test-env:replay -- --data <pasta> [--dry-run] [--reset]` | Monta o ambiente de testes com 2026 reproduzido em ritmo acelerado (ver `docs/ambiente-de-testes.md`) |
 | `npm run replay -- --data <pasta>` | Passa a temporada 2026 inteira pelo pipeline do banco (scouts → pontuação → preços) em memória |
 | `npm run simulate -- --data <pasta>` | Roda a temporada inteira com os JSONs de jogos da Sportmonks (`<pasta>/fixtures/*.json`) e gera o relatório de calibração (`--out relatorio.md`, `--sg-min-minutes N`) |
 | `npm run db:test:plain` | Aplica as migrações num Postgres comum (sem Docker) e roda as verificações de RLS e da trava de mercado. Use `DATABASE_URL=...` |

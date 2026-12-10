@@ -7,9 +7,6 @@
 // jogadores entram como ativos e com preço inicial G$ 10 (sem elencos, o preço real não importa aqui).
 // A tabela de pontuação é a de 2027 (migrações), como na simulação.
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { loadSeedScoringRules } from '../src/domain/game/seed-rules.ts';
 import { INITIAL_PRICE_CONFIG, VALUATION_CONFIG } from '../src/domain/game/season-rules.ts';
 import { ingestFixture } from '../supabase/functions/_shared/scoring/ingest.ts';
@@ -17,31 +14,18 @@ import { updatePrices } from '../supabase/functions/_shared/scoring/prices.ts';
 import { scoreRound } from '../supabase/functions/_shared/scoring/round.ts';
 import { importSeason } from '../supabase/functions/_shared/sportmonks/importer.ts';
 import { MemoryDb } from '../supabase/functions/_shared/sportmonks/memory-db.ts';
-import type { SmFixture, SmRound, SmTeam } from '../supabase/functions/_shared/sportmonks/types.ts';
+import { bundleFromFixtures } from './sportmonks/dump-reader.ts';
 
 async function main() {
   const args = process.argv.slice(2);
   const dataFlag = args.indexOf('--data');
   if (dataFlag < 0) throw new Error('Informe --data <pasta com fixtures/>');
-  const dir = join(args[dataFlag + 1]!, 'fixtures');
-  const fixtures: (SmFixture & { round?: SmRound; participants?: SmTeam[] })[] = readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')).data);
-
-  const rounds = new Map<number, SmRound>();
-  const teams = new Map<number, SmTeam>();
-  for (const f of fixtures) {
-    if (f.round) rounds.set(f.round.id, { id: f.round.id, name: f.round.name });
-    for (const p of f.participants ?? []) teams.set(p.id, { id: p.id, name: p.name, short_code: p.short_code });
-  }
+  const bundle = bundleFromFixtures(args[dataFlag + 1]!);
+  const { fixtures } = bundle;
 
   const started = Date.now();
   const db = new MemoryDb();
-  await importSeason(
-    db,
-    { season: { id: fixtures[0]!.season_id, league_id: 648, name: '2026', rounds: [...rounds.values()] }, teams: [...teams.values()], squads: {}, fixtures },
-    { today: '2026-12-31', syncRosters: false },
-  );
+  await importSeason(db, bundle, { today: '2026-12-31', syncRosters: false });
   for (const p of db.rows('players')) p.is_active = true;
   const season = db.rows('seasons')[0]!;
   season.valuation_config = { valuation: VALUATION_CONFIG, initialPrice: INITIAL_PRICE_CONFIG };
