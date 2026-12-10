@@ -107,3 +107,4 @@ select pg_temp.check((select count(*) = 0 from public.teams), 'conta excluída a
 select pg_temp.check((select market_close_minutes_before = 30 from public.seasons where year = 2027), 'mercado de 2027 fecha 30 min antes');
 select pg_temp.check((select points = 0.6 from public.scoring_rules where code = 'IN'), 'IN calibrado em 0,6');
 select pg_temp.check((select points = 1.3 from public.scoring_rules where code = 'DE'), 'DE calibrado em 1,3');
+select pg_temp.check((select (valuation_config->'valuation'->>'pointsPerCoin')::numeric = 0.65 from public.seasons where year = 2027), 'valorização de 2027 configurada');

@@ -21,7 +21,7 @@ import { OUTFIELD_POSITIONS, type OutfieldPosition } from '../src/domain/formati
 import { mean } from '../src/domain/game/points';
 import { coachRoundResult, type PlayerRoundResult } from '../src/domain/game/round';
 import { deriveScouts, scoreScouts, SCOUT_CODES, type ScoringRule, type ScoutCode, type ScoutConfig } from '../src/domain/game/scouts';
-import { SCOUT_CONFIG } from '../src/domain/game/season-rules';
+import { INITIAL_PRICE_CONFIG, SCOUT_CONFIG, VALUATION_CONFIG } from '../src/domain/game/season-rules';
 import { loadSeedScoringRules } from '../src/domain/game/seed-rules';
 import { initialPrice, nextPrice, type InitialPriceConfig, type ValuationConfig } from '../src/domain/game/valuation';
 
@@ -30,28 +30,9 @@ import { initialPrice, nextPrice, type InitialPriceConfig, type ValuationConfig 
 
 const NEW_SCOUTS: readonly ScoutCode[] = ['IN', 'PD', 'DR', 'CT', 'GP'];
 
-// Mesmo comportamento que o cartoleiro conhece: mínimo para valorizar ligado ao preço e às últimas
-// pontuações, variação = moedas por ponto × (pontos − mínimo), efeito menor nas primeiras rodadas.
-// pointsPerCoin 0,65 = o 0,45 conhecido × 1,45, porque a tabela do Golaço FG (com os scouts novos)
-// dá em média 1,45 vez os pontos da tabela herdada (seção 1 do relatório).
-export const PROPOSED_VALUATION: ValuationConfig = {
-  pointsPerCoin: 0.65,
-  recentWeight: 0.5,
-  recentWindow: 5,
-  coinsPerPoint: 0.3,
-  earlyRoundFactors: [0.5, 0.6, 0.7, 0.8, 0.9],
-  maxRise: null,
-  maxFall: null,
-  minPrice: 1,
-};
-
-export const PROPOSED_INITIAL_PRICE: InitialPriceConfig = {
-  pointsPerCoin: PROPOSED_VALUATION.pointsPerCoin,
-  min: 2,
-  max: 25,
-  minGames: 5,
-  defaultPrice: 3,
-};
+// Parâmetros aprovados para 2027 (season-rules.ts); os argumentos abaixo permitem testar outros.
+export const PROPOSED_VALUATION: ValuationConfig = { ...VALUATION_CONFIG };
+export const PROPOSED_INITIAL_PRICE: InitialPriceConfig = { ...INITIAL_PRICE_CONFIG };
 
 // ---------------------------------------------------------------------------
 // Argumentos

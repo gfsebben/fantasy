@@ -21,9 +21,9 @@ Gerado por `npm run simulate -- --data C:\Fantasy\data\sportmonks\648_26763` em 
 2. Com IN 0,6 o lateral segue forte, mas menos (6,72 → 6,50).
 3. Com DE 1,3 o goleiro sobe de 3,63 para 4,60. A diferença que sobra já vinha da tabela herdada.
 4. CT, PD, DR e GP ficam como estavam.
-5. Preços e valorização: ver a seção abaixo (proposta nova, aguardando decisão).
+5. Preços e valorização: ver a seção abaixo (aprovado em 10/12/2026, `seasons.valuation_config`).
 
-## Preços e valorização: proposta nova (10/12/2026, aguardando decisão)
+## Preços e valorização: aprovado pelo Gabriel em 10/12/2026
 
 O Gabriel pediu que preço e valorização sigam a mesma lógica que o cartoleiro já conhece. A fórmula oficial do jogo antigo nunca foi publicada, então montamos uma versão própria com o comportamento que a comunidade descreve:
 
