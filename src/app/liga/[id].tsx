@@ -25,6 +25,12 @@ import { colors, fonts, radii, spacing, typography } from '@/theme/theme';
 type League = { id: number; name: string; owner_id: string };
 type Mode = 'season' | 'round';
 
+function rowSub(item: LeagueRankingRow, mode: Mode): string {
+  if (mode === 'round') return `total ${formatPoints(item.total_points)}`;
+  const since = item.from_round_number && item.from_round_number > 1 ? ` · desde a rodada ${item.from_round_number}` : '';
+  return (item.last_round_points === null ? 'sem rodada' : `rodada ${formatPoints(item.last_round_points)}`) + since;
+}
+
 export default function LeagueScreen() {
   const { id, nova } = useLocalSearchParams<{ id: string; nova?: string }>();
   const leagueId = Number(id);
@@ -287,7 +293,7 @@ export default function LeagueScreen() {
             row={item}
             me={item.user_id === userId}
             points={mode === 'season' ? item.total_points : item.last_round_points}
-            sub={mode === 'season' ? (item.last_round_points === null ? 'sem rodada' : `rodada ${formatPoints(item.last_round_points)}`) : `total ${formatPoints(item.total_points)}`}
+            sub={rowSub(item, mode)}
             onPress={isOwner && item.user_id !== userId ? () => openMember(item) : undefined}
           />
         )}

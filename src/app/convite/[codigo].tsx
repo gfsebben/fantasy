@@ -111,6 +111,9 @@ export default function InviteScreen() {
                   loading={busy}
                   onPress={join}
                 />
+                <Text style={styles.small}>
+                  Na liga todo mundo começa zerado: contam as rodadas cujo mercado fecha depois que você entrar.
+                </Text>
                 {!signedIn ? (
                   <Text style={styles.small}>
                     O Golaço FG é o fantasy game do Brasileirão: grátis, sem aposta. Crie sua conta em segundos e

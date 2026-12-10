@@ -6,6 +6,8 @@ export type LeagueRankingRow = {
   team_name: string;
   user_id: string;
   display_name: string | null;
+  /** Primeira rodada que conta para o membro nesta liga (quem entra começa zerado). */
+  from_round_number: number | null;
   total_points: number;
   last_round_points: number | null;
   rounds_scored: number;
