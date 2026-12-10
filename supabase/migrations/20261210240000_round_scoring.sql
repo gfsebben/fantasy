@@ -84,8 +84,12 @@ select
 from public.team_season_scores s
 join public.teams t on t.id = s.team_id;
 
--- Ranking da liga: security_invoker faz o RLS de leagues/league_members/profiles valer
--- (só quem é da liga vê). Time sem rodada final aparece com 0.
+-- Ranking da liga: quem entra numa liga entra zerado (decisão do Gabriel, 10/12/2026).
+-- Conta para o membro cada rodada cujo mercado fecha DEPOIS da entrada dele (league_members.joined_at):
+-- entrou com o mercado aberto, a rodada atual já conta; entrou com o mercado fechado (jogos rolando),
+-- conta a partir da próxima. Rodada sem horário de fechamento definido ainda conta (é futura).
+-- from_round_number = primeira rodada que conta para o membro. Só rodadas com pontuação final.
+-- security_invoker faz o RLS de leagues/league_members/profiles valer (só quem é da liga vê).
 create view public.league_ranking
 with (security_invoker = on)
 as
@@ -95,15 +99,35 @@ select
   t.name as team_name,
   m.user_id,
   p.display_name,
-  coalesce(s.total_points, 0) as total_points,
-  s.last_round_points,
-  coalesce(s.rounds_scored, 0) as rounds_scored,
-  rank() over (partition by m.league_id order by coalesce(s.total_points, 0) desc) as rank
+  m.joined_at,
+  f.from_round_number,
+  coalesce(x.total_points, 0) as total_points,
+  x.last_round_points,
+  coalesce(x.rounds_scored, 0) as rounds_scored,
+  rank() over (partition by m.league_id order by coalesce(x.total_points, 0) desc) as rank
 from public.league_members m
 join public.leagues l on l.id = m.league_id
 join public.teams t on t.owner_id = m.user_id and t.season_id = l.season_id
 left join public.profiles p on p.id = m.user_id
-left join public.team_season_scores s on s.team_id = t.id and s.season_id = l.season_id;
+left join lateral (
+  select min(r.number) as from_round_number
+  from public.rounds r
+  where r.season_id = l.season_id and (r.market_closes_at is null or r.market_closes_at > m.joined_at)
+) f on true
+left join lateral (
+  select
+    sum(s.points) as total_points,
+    count(*) as rounds_scored,
+    max(s.points) filter (where r.number = (
+      select max(r2.number) from public.rounds r2
+      where r2.season_id = l.season_id
+        and exists (select 1 from public.team_round_scores s2 where s2.round_id = r2.id and s2.status = 'final')
+    )) as last_round_points
+  from public.team_round_scores s
+  join public.rounds r on r.id = s.round_id
+  where s.team_id = t.id and s.status = 'final' and r.season_id = l.season_id
+    and (r.market_closes_at is null or r.market_closes_at > m.joined_at)
+) x on true;
 
 revoke all on public.season_ranking, public.league_ranking from anon, authenticated;
 grant select on public.season_ranking, public.league_ranking to authenticated;

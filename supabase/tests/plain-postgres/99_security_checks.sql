@@ -129,6 +129,30 @@ update public.team_round_scores set patrimony_variation = 99 where round_id = 2;
 select pg_temp.check(public.apply_team_balances(1) = 2, 'patrimônio recalculado');
 select pg_temp.check((select bool_and(balance = 128.5) from public.teams), 'patrimônio = saldo inicial + variações das rodadas finais');
 select pg_temp.check(public.apply_team_balances(1) = 2 and (select bool_and(balance = 128.5) from public.teams), 'recalcular não duplica');
+-- Liga: quem entra zerado. Rodada 2 fechou antes de a Bia entrar; a Ana (dona) entrou antes.
+update public.league_members set joined_at = now() - interval '3 days' where role = 'owner';
+update public.team_round_scores set status = 'final', points = 99 where round_id = 2;
+insert into public.team_round_scores (team_id, round_id, points, status)
+  select id, 2, 10, 'final' from public.teams where name = 'Time da Bia';
+select public.refresh_season_ranking(1);
+select pg_temp.check((select total_points = 149 and rank = 1 from public.season_ranking s where team_name = 'Time da Ana'), 'ranking geral soma a temporada toda');
+select pg_temp.check((select total_points = 80 from public.season_ranking where team_name = 'Time da Bia'), 'ranking geral da Bia com as duas rodadas');
+begin;
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select pg_temp.check((select total_points = 70 and from_round_number = 1 and rounds_scored = 1 from public.league_ranking where team_name = 'Time da Bia'),
+  'na liga, a Bia conta só a rodada com mercado aberto quando entrou (rodada 1)');
+select pg_temp.check((select total_points = 149 and from_round_number = 1 and rank = 1 from public.league_ranking where team_name = 'Time da Ana'), 'dona conta desde a rodada 1');
+commit;
+reset role;
+update public.league_members set joined_at = now() - interval '12 hours' where role = 'member';
+update public.rounds set market_closes_at = now() - interval '18 hours', market_opens_at = now() - interval '2 days' where number = 1 and season_id = 1;
+update public.rounds set market_closes_at = now() + interval '1 day', market_opens_at = now() - interval '1 hour' where number = 2 and season_id = 1;
+select pg_temp.check((select total_points = 10 and from_round_number = 2 from public.league_ranking where team_name = 'Time da Bia'),
+  'quem entra com o mercado fechado conta a partir da rodada seguinte');
+update public.team_round_scores set status = 'partial', points = 99 where round_id = 2;
+delete from public.team_round_scores where round_id = 2 and team_id = (select id from public.teams where name = 'Time da Bia');
+select public.refresh_season_ranking(1);
+
 select pg_temp.expect_error($$select public.apply_team_balances(1)$$,
   '22222222-2222-2222-2222-222222222222', 'permission denied');
 select pg_temp.expect_error($$select public.refresh_season_ranking(1)$$,
