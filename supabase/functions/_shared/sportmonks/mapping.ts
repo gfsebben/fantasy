@@ -2,8 +2,8 @@
 // Código puro (sem APIs do Deno) para rodar tanto na Edge Function quanto no Vitest.
 //
 // Os type_ids vêm da documentação da Sportmonks (estatísticas por jogador) e do
-// script tools/sportmonks_scout_check.py. Conferidos em 10/12/2026 com 20 jogos do Brasileirão 2026
-// (season 26763): os 25 scouts aparecem, inclusive FT (64), DE (57) e IM (51).
+// script tools/sportmonks_scout_check.py, conferidos com payloads reais do Brasileirão 2026
+// (tools/sportmonks_scout_check.py e dump da temporada; FT, DE e IM vêm preenchidos).
 
 export type ScoutCode =
   | 'G' | 'A' | 'DP' | 'SG' | 'FT' | 'FD' | 'DS' | 'DE' | 'PS' | 'FF' | 'FS' | 'PI' | 'IM'
@@ -86,7 +86,7 @@ export function extractRawStats(details: readonly SportmonksLineupDetail[]): Rec
   return out;
 }
 
-/** Posição genérica da Sportmonks (position_id). A confirmar com payload real. */
+/** Posição genérica da Sportmonks (position_id). Conferido em /core/types (model_type "position"). */
 export const SPORTMONKS_POSITION_IDS = {
   GOALKEEPER: 24,
   DEFENDER: 25,
@@ -94,15 +94,41 @@ export const SPORTMONKS_POSITION_IDS = {
   ATTACKER: 27,
 } as const;
 
+/** detailed_position_id da Sportmonks (conferido em /core/types). */
+export const SPORTMONKS_DETAILED_POSITION_IDS = {
+  CENTRE_BACK: 148,
+  DEFENSIVE_MIDFIELD: 149,
+  ATTACKING_MIDFIELD: 150,
+  CENTRE_FORWARD: 151,
+  LEFT_WING: 152,
+  CENTRAL_MIDFIELD: 153,
+  RIGHT_BACK: 154,
+  LEFT_BACK: 155,
+  RIGHT_WING: 156,
+  LEFT_MIDFIELD: 157,
+  RIGHT_MIDFIELD: 158,
+  SECONDARY_STRIKER: 163,
+} as const;
+
+/** position_id do técnico principal em team.coaches. */
+export const SPORTMONKS_HEAD_COACH_POSITION_ID = 221;
+
+const DETAILED_POSITION_NAMES: Record<number, string> = {
+  148: 'Centre Back',
+  154: 'Right Back',
+  155: 'Left Back',
+};
+
 export type PlayerPosition = 'GOL' | 'LAT' | 'ZAG' | 'MEI' | 'ATA';
 
 /**
  * Seção 4: usa detailed_position para separar LAT de ZAG.
+ * Aceita o id (como vem no jogador) ou o nome (como vem no include detailedPosition).
  * Retorna null quando não dá para decidir; um admin define a posição depois.
  */
 export function mapPosition(
   positionId: number | null | undefined,
-  detailedPositionName: string | null | undefined,
+  detailedPosition: string | number | null | undefined,
 ): PlayerPosition | null {
   switch (positionId) {
     case SPORTMONKS_POSITION_IDS.GOALKEEPER:
@@ -112,7 +138,8 @@ export function mapPosition(
     case SPORTMONKS_POSITION_IDS.ATTACKER:
       return 'ATA';
     case SPORTMONKS_POSITION_IDS.DEFENDER: {
-      const name = (detailedPositionName ?? '').toLowerCase();
+      const raw = typeof detailedPosition === 'number' ? DETAILED_POSITION_NAMES[detailedPosition] : detailedPosition;
+      const name = (raw ?? '').toLowerCase();
       if (name.includes('centre') || name.includes('center')) return 'ZAG';
       if (name.includes('back')) return 'LAT';
       return null;
