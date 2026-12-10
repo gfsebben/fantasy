@@ -1,61 +1,94 @@
 import { describe, expect, it } from 'vitest';
 
-import { initialPrice, nextPrice, type InitialPriceConfig, type ValuationConfig } from './valuation';
+import { initialPrice, minimumToGain, nextPrice, type InitialPriceConfig, type ValuationConfig } from './valuation';
 
-const config: ValuationConfig = { sensitivity: 0.5, recentWindow: 3, maxRise: 3, maxFall: 2, minPrice: 1 };
+const config: ValuationConfig = {
+  pointsPerCoin: 0.45,
+  recentWeight: 0.5,
+  recentWindow: 5,
+  coinsPerPoint: 0.5,
+  earlyRoundFactors: [0.5, 0.75],
+  maxRise: null,
+  maxFall: null,
+  minPrice: 1,
+};
+const at = (round: number, price: number, points: number, previousPoints: number[] = [], played = true) =>
+  nextPrice({ price, played, points, previousPoints, round }, config);
+
+describe('minimumToGain (mínimo para valorizar)', () => {
+  it('sem histórico depende só do preço', () => {
+    expect(minimumToGain(10, [], config)).toBe(4.5);
+    expect(minimumToGain(20, [], config)).toBe(9);
+  });
+
+  it('com histórico mistura preço e média recente: quem vem pontuando bem precisa de mais', () => {
+    expect(minimumToGain(10, [9.5], config)).toBe(7); // 0,5 × 4,5 + 0,5 × 9,5
+    expect(minimumToGain(10, [-0.5], config)).toBe(2);
+  });
+
+  it('a média recente usa só as últimas N rodadas jogadas', () => {
+    expect(minimumToGain(10, [100, 4.5, 4.5, 4.5, 4.5, 4.5], config)).toBe(4.5);
+  });
+});
 
 describe('nextPrice', () => {
-  it('sobe proporcional à diferença para a média recente', () => {
-    expect(nextPrice({ price: 10, played: true, points: 6, previousPoints: [2, 4, 3], baseline: 0 }, config))
-      .toEqual({ price: 11.5, variation: 1.5, capped: false });
+  it('pontuou acima do mínimo: sobe proporcional à diferença', () => {
+    expect(at(10, 10, 6.5)).toMatchObject({ price: 11, variation: 1, minimumToGain: 4.5 });
   });
 
-  it('cai quando pontua abaixo da média', () => {
-    expect(nextPrice({ price: 10, played: true, points: 1, previousPoints: [3], baseline: 0 }, config))
-      .toEqual({ price: 9, variation: -1, capped: false });
+  it('pontuou abaixo do mínimo: cai', () => {
+    expect(at(10, 10, 0.5)).toMatchObject({ price: 8, variation: -2 });
   });
 
-  it('usa só as últimas N rodadas jogadas', () => {
-    // média das 3 últimas = 2, não 10
-    expect(nextPrice({ price: 10, played: true, points: 2, previousPoints: [50, 2, 2, 2], baseline: 0 }, config).variation).toBe(0);
+  it('pontuou exatamente o mínimo: mantém', () => {
+    expect(at(10, 10, 4.5).variation).toBe(0);
   });
 
-  it('sem histórico usa a referência (média de 2026)', () => {
-    expect(nextPrice({ price: 10, played: true, points: 5, previousPoints: [], baseline: 3 }, config).variation).toBe(1);
+  it('primeiras rodadas mexem menos no preço', () => {
+    expect(at(1, 10, 6.5).variation).toBe(0.5);
+    expect(at(2, 10, 6.5).variation).toBe(0.75);
+    expect(at(3, 10, 6.5).variation).toBe(1);
   });
 
-  it('respeita os limites de alta e de queda', () => {
-    expect(nextPrice({ price: 10, played: true, points: 30, previousPoints: [2], baseline: 0 }, config))
-      .toEqual({ price: 13, variation: 3, capped: true });
-    expect(nextPrice({ price: 10, played: true, points: -10, previousPoints: [5], baseline: 0 }, config))
-      .toEqual({ price: 8, variation: -2, capped: true });
+  it('não entrou em campo (inclusive jogo adiado): mantém o preço', () => {
+    expect(at(10, 10, 0, [8], false)).toMatchObject({ price: 10, variation: 0, capped: false });
+  });
+
+  it('limites de alta e de queda, quando configurados', () => {
+    const capped = { ...config, maxRise: 2, maxFall: 1.5 };
+    expect(nextPrice({ price: 10, played: true, points: 30, previousPoints: [], round: 10 }, capped)).toMatchObject({ price: 12, capped: true });
+    expect(nextPrice({ price: 10, played: true, points: -10, previousPoints: [], round: 10 }, capped)).toMatchObject({ price: 8.5, capped: true });
   });
 
   it('nunca fica abaixo do preço mínimo', () => {
-    expect(nextPrice({ price: 1.5, played: true, points: -5, previousPoints: [5], baseline: 0 }, config))
-      .toEqual({ price: 1, variation: -0.5, capped: true });
+    expect(at(10, 1.5, -8)).toMatchObject({ price: 1, variation: -0.5, capped: true });
   });
 
-  it('jogador sem jogo na rodada mantém o preço', () => {
-    expect(nextPrice({ price: 10, played: false, points: 0, previousPoints: [8], baseline: 0 }, config))
-      .toEqual({ price: 10, variation: 0, capped: false });
+  it('quem pontua sempre a mesma coisa converge para o preço justo (média ÷ pontos por moeda)', () => {
+    let price = 4;
+    const history: number[] = [];
+    for (let round = 1; round <= 38; round++) {
+      price = at(round, price, 9, history).price;
+      history.push(9);
+    }
+    expect(price).toBeCloseTo(9 / 0.45, 0);
   });
 
   it('preço sempre com 2 casas', () => {
-    const { price } = nextPrice({ price: 7.77, played: true, points: 1.13, previousPoints: [0.3], baseline: 0 }, { ...config, sensitivity: 0.37 });
+    const { price } = at(7, 7.77, 1.13, [0.3, 2.21]);
     expect(Math.round(price * 100) / 100).toBe(price);
   });
 });
 
 describe('initialPrice', () => {
-  const init: InitialPriceConfig = { base: 2, perPoint: 1.5, min: 1, max: 25, minGames: 5, defaultPrice: 3 };
+  const init: InitialPriceConfig = { pointsPerCoin: 0.45, min: 2, max: 25, minGames: 5, defaultPrice: 3 };
 
-  it('vem da média de 2026', () => {
-    expect(initialPrice(4, 20, init)).toBe(8);
+  it('é o preço justo pela média de 2026', () => {
+    expect(initialPrice(4.5, 20, init)).toBe(10);
   });
 
   it('limitado ao mínimo e ao máximo', () => {
-    expect(initialPrice(-3, 20, init)).toBe(1);
+    expect(initialPrice(-3, 20, init)).toBe(2);
     expect(initialPrice(40, 20, init)).toBe(25);
   });
 

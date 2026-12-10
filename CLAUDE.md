@@ -126,7 +126,7 @@ Os valores dos scouts novos são iniciais. Antes do lançamento, rodar a **tempo
 
 - Moeda virtual: **Ginga**, símbolo **G$** (plural "gingas"; ex.: "G$ 18,40"). Nunca "cartoletas". Saldo inicial: G$ 100.
 - O mercado **fecha 30 minutos antes do primeiro jogo da rodada** (`seasons.market_close_minutes_before`, decidido em 10/12/2026) e **abre** depois da consolidação da rodada anterior.
-- **Valorização:** fórmula própria e configurável. Proposta inicial: variação de preço proporcional a (pontuação na rodada − média recente do jogador), com limites de alta e de queda por rodada e preço mínimo. Calibrar na simulação de 2026. Preços iniciais da temporada vêm da média de 2026 de cada jogador.
+- **Valorização:** fórmula própria e configurável, com o mesmo comportamento que o cartoleiro conhece (pedido do Gabriel em 10/12/2026): cada jogador tem um **mínimo para valorizar** (ligado ao preço e às últimas pontuações) e a variação é proporcional a (pontos − mínimo). Começo de temporada mexe menos. Preços iniciais = média de 2026 do jogador convertida em preço. Parâmetros em avaliação: ver `docs/simulacao-2026.md`.
 - Jogador sem jogo na rodada mantém o preço.
 
 ## 8. Modelo de dados (núcleo)

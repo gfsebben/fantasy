@@ -1,32 +1,48 @@
-// Valorização dos jogadores (CLAUDE.md, seção 7). Fórmula própria e configurável.
+// Preço e valorização dos jogadores (CLAUDE.md, seção 7). Fórmula própria, configurável.
 //
-// variação = sensibilidade × (pontos na rodada − média recente do jogador),
-// limitada a [−quedaMáxima, +altaMáxima] e respeitando o preço mínimo.
-// Jogador sem jogo na rodada (não entrou, ou jogo adiado) mantém o preço.
+// Segue o comportamento que o cartoleiro já conhece (descrito pela comunidade, sem fórmula oficial):
+// - cada jogador tem um "mínimo para valorizar" (MPV), que depende sobretudo do preço
+//   (≈ 0,45 ponto por moeda) e também das últimas pontuações dele;
+// - variação = moedas por ponto × (pontos na rodada − MPV): pontuou acima do MPV, sobe; abaixo, cai;
+// - nas primeiras rodadas o efeito é menor;
+// - o preço tende ao "preço justo" = média de pontos ÷ pontos por moeda.
+// Jogador que não entrou em campo (inclusive jogo adiado) mantém o preço.
 
 import { fromCents, mean, toCents } from './points';
 
 export interface ValuationConfig {
-  /** Moedas de variação por ponto acima/abaixo da média recente. */
-  sensitivity: number;
+  /** Pontos esperados por moeda de preço. Um jogador de G$ 10 precisa fazer ~10 × isto para valorizar. */
+  pointsPerCoin: number;
+  /** Peso (0 a 1) da média recente do jogador no MPV. 0 = MPV só pelo preço. */
+  recentWeight: number;
   /** Quantas rodadas jogadas entram na média recente. */
   recentWindow: number;
-  /** Alta máxima por rodada (em moedas). */
-  maxRise: number;
-  /** Queda máxima por rodada (em moedas, valor positivo). */
-  maxFall: number;
+  /** Moedas de variação por ponto acima/abaixo do MPV. */
+  coinsPerPoint: number;
+  /** Fator sobre coinsPerPoint nas primeiras rodadas (posição 0 = rodada 1). Depois, 1. */
+  earlyRoundFactors: readonly number[];
+  /** Limites por rodada, em moedas (null = sem limite). */
+  maxRise: number | null;
+  maxFall: number | null;
   minPrice: number;
 }
 
 export interface InitialPriceConfig {
-  /** preço = base + porPonto × média de 2026, limitado a [min, max]. */
-  base: number;
-  perPoint: number;
+  /** Mesmo pointsPerCoin da valorização: preço inicial = média de 2026 ÷ pointsPerCoin. */
+  pointsPerCoin: number;
   min: number;
   max: number;
   /** Com menos jogos que isso em 2026, o jogador recebe o preço padrão. */
   minGames: number;
   defaultPrice: number;
+}
+
+/** Mínimo para valorizar: quantos pontos o jogador precisa fazer na rodada para o preço subir. */
+export function minimumToGain(price: number, previousPoints: readonly number[], config: ValuationConfig): number {
+  const byPrice = price * config.pointsPerCoin;
+  const recent = mean(previousPoints.slice(-config.recentWindow));
+  const mpv = recent === null ? byPrice : (1 - config.recentWeight) * byPrice + config.recentWeight * recent;
+  return fromCents(toCents(mpv));
 }
 
 export interface PriceUpdateInput {
@@ -36,33 +52,41 @@ export interface PriceUpdateInput {
   points: number;
   /** Pontos das rodadas anteriores em que jogou, da mais antiga para a mais recente. */
   previousPoints: readonly number[];
-  /** Referência quando ainda não há histórico na temporada (ex.: média de 2026). */
-  baseline: number;
+  /** Número da rodada (1 = primeira da temporada). */
+  round: number;
 }
 
 export interface PriceUpdate {
   price: number;
   variation: number;
-  /** A variação bateu no limite de alta ou de queda. */
+  minimumToGain: number;
+  /** A variação bateu num limite (alta, queda ou preço mínimo). */
   capped: boolean;
 }
 
 export function nextPrice(input: PriceUpdateInput, config: ValuationConfig): PriceUpdate {
-  if (!input.played) return { price: input.price, variation: 0, capped: false };
+  const mpv = minimumToGain(input.price, input.previousPoints, config);
+  if (!input.played) return { price: input.price, variation: 0, minimumToGain: mpv, capped: false };
 
-  const recent = input.previousPoints.slice(-config.recentWindow);
-  const reference = mean(recent) ?? input.baseline;
-  const raw = config.sensitivity * (input.points - reference);
-  const bounded = Math.min(config.maxRise, Math.max(-config.maxFall, raw));
-  const capped = bounded !== raw;
+  const factor = config.earlyRoundFactors[input.round - 1] ?? 1;
+  const raw = factor * config.coinsPerPoint * (input.points - mpv);
+  let bounded = raw;
+  if (config.maxRise !== null) bounded = Math.min(config.maxRise, bounded);
+  if (config.maxFall !== null) bounded = Math.max(-config.maxFall, bounded);
 
-  const priceCents = Math.max(toCents(config.minPrice), toCents(input.price) + toCents(bounded));
-  const price = fromCents(priceCents);
-  return { price, variation: fromCents(priceCents - toCents(input.price)), capped };
+  const minCents = toCents(config.minPrice);
+  const wanted = toCents(input.price) + toCents(bounded);
+  const priceCents = Math.max(minCents, wanted);
+  return {
+    price: fromCents(priceCents),
+    variation: fromCents(priceCents - toCents(input.price)),
+    minimumToGain: mpv,
+    capped: bounded !== raw || wanted < minCents,
+  };
 }
 
 export function initialPrice(average: number | null, games: number, config: InitialPriceConfig): number {
   if (average === null || games < config.minGames) return config.defaultPrice;
-  const raw = config.base + config.perPoint * average;
+  const raw = average / config.pointsPerCoin;
   return fromCents(toCents(Math.min(config.max, Math.max(config.min, raw))));
 }
