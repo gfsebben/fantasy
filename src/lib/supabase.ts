@@ -15,11 +15,15 @@ if (!supabaseUrl || !supabaseKey) {
   );
 }
 
+// Na exportação estática da web (`web.output: "static"`), as páginas são geradas no Node, sem
+// `window` nem armazenamento: ali o cliente não guarda sessão. No navegador e no celular, guarda.
+const isServerRender = Platform.OS === 'web' && typeof window === 'undefined';
+
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
-    storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    ...(isServerRender ? {} : { storage: AsyncStorage }),
+    autoRefreshToken: !isServerRender,
+    persistSession: !isServerRender,
     // PKCE: o login com Google volta ao app com um código que é trocado pela sessão.
     flowType: 'pkce',
     // Na web, o retorno do Google cai na própria página; no celular, tratamos o link à mão.

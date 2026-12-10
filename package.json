@@ -47,7 +47,8 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:test:plain": "bash supabase/tests/plain-postgres/run.sh",
-    "simulate": "tsx scripts/simulate-season.ts"
+    "simulate": "tsx scripts/simulate-season.ts",
+    "deploy:test": "tsx scripts/deploy-test.ts"
   },
   "private": true
 }
