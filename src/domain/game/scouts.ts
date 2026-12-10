@@ -4,7 +4,7 @@
 // dos type_ids. Aqui ficam só as regras: quais scouts são diretos e como os calculados
 // (SG, FD, PI, GS, PD) saem das estatísticas e do placar.
 
-import type { OutfieldPosition } from '../formations';
+import type { OutfieldPosition } from '../formations.ts';
 
 export const SCOUT_CODES = [
   'G', 'A', 'DP', 'SG', 'FT', 'FD', 'DS', 'DE', 'PS', 'FF', 'FS', 'PI', 'IM',

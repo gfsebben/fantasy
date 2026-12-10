@@ -159,6 +159,8 @@ Preço inicial por posição:
 
 Custo de um 4-3-3 com as maiores médias de cada posição + o técnico mais caro: **151,89** (saldo inicial: 100). Time "mediano" (mediana de cada posição): **70,57**.
 
+Com o banco pago (5 reservas, 1 por posição): time dos sonhos + os próximos melhores no banco = **210,64**; time mediano + banco mediano = **101,17**; time mediano + banco barato (25% mais baratos de cada posição) = **93,46**. Com isso o Gabriel fixou o saldo inicial de 2027 em **G$ 125** (10/12/2026): com banco barato, sobra para os titulares a mesma folga de antes.
+
 | Valorização ao longo da temporada (jogador que jogou) | Valor |
 | --- | --- |
 | Variações calculadas | 12025 |

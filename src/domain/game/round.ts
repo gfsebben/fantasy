@@ -1,8 +1,8 @@
 // Pontuação de jogadores e técnicos numa rodada (CLAUDE.md, seção 5).
 
-import type { OutfieldPosition } from '../formations';
-import { mean, round2 } from './points';
-import { deriveScouts, scoreScouts, type MatchContext, type ScoringRule, type ScoutConfig, type StatLine } from './scouts';
+import type { OutfieldPosition } from '../formations.ts';
+import { mean, round2 } from './points.ts';
+import { deriveScouts, scoreScouts, type MatchContext, type ScoringRule, type ScoutConfig, type StatLine } from './scouts.ts';
 
 /**
  * - played: entrou em campo e pontua normalmente.

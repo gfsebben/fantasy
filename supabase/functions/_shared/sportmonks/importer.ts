@@ -31,6 +31,14 @@ export interface ImportDb {
   upsert(table: string, rows: readonly Row[], onConflict: string, opts?: { ignoreDuplicates?: boolean }): Promise<void>;
 }
 
+/** O que a rotina de pontuação usa além do importador. */
+export interface ScoringDb extends ImportDb {
+  /** Todas as linhas com column = value, paginadas por orderBy (coluna única ou chave). */
+  selectEq(table: string, column: string, value: string | number, columns: string, orderBy: string): Promise<Row[]>;
+  /** Chama uma função SQL exposta só para a service role. */
+  rpc(fn: string, args: Record<string, unknown>): Promise<unknown>;
+}
+
 export interface ImportOptions {
   /** Data de hoje (YYYY-MM-DD) para escolher o técnico atual. */
   today: string;

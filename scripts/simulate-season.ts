@@ -355,6 +355,13 @@ function simulatePrices(init: InitialPriceConfig, val: ValuationConfig) {
   for (const [pos, n] of [['GOL', 1], ['LAT', 2], ['ZAG', 2], ['MEI', 3], ['ATA', 3]] as const) {
     median += n * quantile(eligible(pos).map(([, p]) => p), 0.5);
   }
+  // Banco (1 por posição) também é pago (decisão do Gabriel, 10/12/2026).
+  const nth = (pos: OutfieldPosition, i: number) => start.get(leaders.filter((p) => positionOf.get(p.id) === pos)[i]!.id)!;
+  const dreamBench = nth('GOL', 1) + nth('LAT', 2) + nth('ZAG', 2) + nth('MEI', 3) + nth('ATA', 3);
+  const benchAt = (q: number) =>
+    OUTFIELD_POSITIONS.reduce((sum, pos) => sum + quantile(eligible(pos).map(([, p]) => p), q), 0);
+  const medianBench = benchAt(0.5);
+  const cheapBench = benchAt(0.25);
 
   const price = new Map(start);
   const history = new Map<number, number[]>();
@@ -379,6 +386,9 @@ function simulatePrices(init: InitialPriceConfig, val: ValuationConfig) {
     coachStart,
     dream,
     median,
+    dreamBench,
+    medianBench,
+    cheapBench,
     meanAbs: avg(abs),
     p90Abs: quantile(abs, 0.9),
     maxRise: Math.max(...variations),
@@ -404,6 +414,8 @@ say();
 say(table(['Posição', 'Jogadores (5+ jogos)', 'Mín', 'P25', 'Mediana', 'P75', 'Máx'], priceRows));
 say();
 say(`Custo de um 4-3-3 com as maiores médias de cada posição + o técnico mais caro: **${fmt(sim.dream)}** (saldo inicial: 100). Time "mediano" (mediana de cada posição): **${fmt(sim.median)}**.`);
+say();
+say(`Com o banco pago (5 reservas, 1 por posição): time dos sonhos + os próximos melhores no banco = **${fmt(sim.dream + sim.dreamBench)}**; time mediano + banco mediano = **${fmt(sim.median + sim.medianBench)}**; time mediano + banco barato (25% mais baratos de cada posição) = **${fmt(sim.median + sim.cheapBench)}**.`);
 say();
 say(table(
   ['Valorização ao longo da temporada (jogador que jogou)', 'Valor'],

@@ -1,7 +1,7 @@
 // Leitura da tabela scoring_rules (seção 6). Os valores vêm SEMPRE do banco; aqui só validamos o formato.
 
-import { OUTFIELD_POSITIONS, type OutfieldPosition } from '../formations';
-import { SCOUT_CODES, type ScoringRule, type ScoutCode } from './scouts';
+import { OUTFIELD_POSITIONS, type OutfieldPosition } from '../formations.ts';
+import { SCOUT_CODES, type ScoringRule, type ScoutCode } from './scouts.ts';
 
 export interface ScoringRuleRow {
   code: string;
