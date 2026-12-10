@@ -6,10 +6,11 @@ import { deriveScouts, scoreScouts, type MatchContext, type ScoringRule, type Sc
 
 /**
  * - played: entrou em campo e pontua normalmente.
- * - did_not_play: o jogo aconteceu e ele não entrou. Aciona o banco.
- * - void: jogo adiado/cancelado, ou o clube não joga na rodada. Fica com 0 e NÃO aciona o banco.
+ * - did_not_play: não entrou em campo, fica com 0 e aciona o banco da posição. Vale também para
+ *   jogo adiado ou cancelado e clube sem jogo na rodada: o jogo fica fora da rodada e o jogador
+ *   conta como se não tivesse ido a campo (decisão do Gabriel, 10/12/2026).
  */
-export type PlayerRoundStatus = 'played' | 'did_not_play' | 'void';
+export type PlayerRoundStatus = 'played' | 'did_not_play';
 
 export type MatchStatus = 'finished' | 'postponed' | 'cancelled';
 
@@ -30,7 +31,7 @@ export function playerRoundResult(
   rules: readonly ScoringRule[],
   config: ScoutConfig,
 ): PlayerRoundResult {
-  if (input.matchStatus !== 'finished') return { status: 'void', points: 0 };
+  if (input.matchStatus !== 'finished') return { status: 'did_not_play', points: 0 };
   if (!input.stats || !((input.stats.minutes ?? 0) > 0)) return { status: 'did_not_play', points: 0 };
   const scouts = deriveScouts(input.stats, input.context, config);
   return { status: 'played', points: scoreScouts(scouts, input.position, rules).points };
@@ -38,13 +39,13 @@ export function playerRoundResult(
 
 /**
  * Técnico: média da pontuação de todos os jogadores do clube que entraram em campo na partida
- * (não só os escalados no app). Jogo adiado/cancelado ou ninguém em campo = 0.
+ * (não só os escalados no app). Jogo adiado/cancelado ou ninguém em campo = 0 (técnico não tem reserva).
  */
 export function coachRoundResult(
   matchStatus: MatchStatus | null,
   clubPlayers: readonly PlayerRoundResult[],
 ): PlayerRoundResult {
-  if (matchStatus !== 'finished') return { status: 'void', points: 0 };
+  if (matchStatus !== 'finished') return { status: 'did_not_play', points: 0 };
   const played = clubPlayers.filter((p) => p.status === 'played').map((p) => p.points);
   const average = mean(played);
   if (average === null) return { status: 'did_not_play', points: 0 };

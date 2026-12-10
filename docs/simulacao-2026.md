@@ -21,7 +21,34 @@ Gerado por `npm run simulate -- --data C:\Fantasy\data\sportmonks\648_26763` em 
 2. Com IN 0,6 o lateral segue forte, mas menos (6,72 → 6,50).
 3. Com DE 1,3 o goleiro sobe de 3,63 para 4,60. A diferença que sobra já vinha da tabela herdada.
 4. CT, PD, DR e GP ficam como estavam.
-5. Preços (proposta, ainda não decidida): preço inicial = 1 + 1,4 × média de 2026, entre 2 e 18. Um time "mediano" custa ~76 e o 4-3-3 dos sonhos ~150, então o saldo de 100 obriga a escolher. Valorização = 0,25 × (pontos − média das últimas 5 rodadas), alta máx. 2, queda máx. 1,5, mínimo 1.
+5. Preços e valorização: ver a seção abaixo (aprovado em 10/12/2026, `seasons.valuation_config`).
+
+## Preços e valorização: aprovado pelo Gabriel em 10/12/2026
+
+O Gabriel pediu que preço e valorização sigam a mesma lógica que o cartoleiro já conhece. A fórmula oficial do jogo antigo nunca foi publicada, então montamos uma versão própria com o comportamento que a comunidade descreve:
+
+- **Mínimo para valorizar (MPV):** cada jogador precisa fazer um mínimo de pontos para o preço subir. Esse mínimo depende principalmente do preço (cerca de 0,45 ponto por moeda na tabela antiga) e também das últimas pontuações dele (quem vem pontuando bem precisa de mais).
+- **Variação = moedas por ponto × (pontos − MPV).** Pontuou acima do mínimo, sobe; abaixo, cai.
+- **Começo da temporada mexe menos** no preço.
+- **Não jogou** (inclusive jogo adiado): mantém o preço.
+- Com o tempo, o preço tende ao "preço justo" (média ÷ pontos por moeda). Por isso o preço inicial de 2027 = média de 2026 ÷ pontos por moeda.
+
+**Escala:** a nossa tabela, com os scouts novos, dá em média 1,45 vez os pontos da tabela herdada (4,25 contra 2,93 por participação). Para um jogador de G$ 10 precisar do mesmo esforço de antes, o fator vira 0,45 × 1,45 ≈ **0,65 ponto por moeda**.
+
+| | Proposta anterior | **Proposta nova** |
+|---|---|---|
+| Referência da variação | Média recente do próprio jogador | **MPV**: preço (50%) + média recente (50%) |
+| Preço inicial | 1 + 1,4 × média | média ÷ 0,65 (preço justo) |
+| Time mediano / dos sonhos | 76 / 150 | **71 / 152** |
+| Variação média por rodada | 0,75 | **0,89** |
+| P90 da variação | 1,50 | **1,90** |
+| Teto por rodada | +2 / −1,5 | **sem teto** (maior alta vista: +8,07; maior queda: −4,24) |
+| Jogador que pontua sempre igual | Fica parado no preço que tiver | **Converge para o preço justo** |
+| Mostra ao usuário quanto precisa pontuar | Não | **Sim (MPV)** |
+
+Parâmetros: 0,65 ponto por moeda, 0,30 moeda por ponto, peso 50% da média das últimas 5 rodadas no MPV, fator 0,5 a 0,9 nas rodadas 1 a 5, preço entre 2 e 25 no início e mínimo de 1. A tabela "Calibragem" no fim mostra outras combinações. Teto por rodada é opcional na fórmula, caso prefira evitar saltos grandes.
+
+Para testar outra calibragem: `npm run simulate -- --data <pasta> --points-per-coin 0.55 --coins-per-point 0.4 --recent-weight 0.3`.
 
 Para testar outra tabela sem mexer no banco: `npm run simulate -- --data <pasta> --rules "IN=0.5,GP=off"`.
 
@@ -38,6 +65,8 @@ Parâmetros: SG com no mínimo 1 min em campo; PD desconta assistência: sim.
 ## 1. Pontuação por posição
 
 Por participação (jogador que entrou em campo). "60+ min" = só quem jogou pelo menos 60 minutos, o perfil típico de titular escalado.
+
+Média geral por participação: **4,25** (só scouts herdados: 2,93; razão 1,45).
 
 | Posição | Particip. | Média | Média 60+ min | Só scouts herdados (60+) | Efeito dos scouts novos (60+) | P10 | Mediana | P90 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -109,33 +138,52 @@ Média, por rodada, dos 5 melhores da posição (com e sem scouts novos). Mostra
 - **ATA**: Pedro (FLA) 8,38 em 38 j; Kevin Viveros (APR) 8,37 em 32 j; José Manuel López (PAL) 7,97 em 33 j; Kaio Jorge (CRZ) 7,69 em 30 j; Gabriel Barbosa (STS) 7,28 em 30 j
 - **TEC** (por clube): FLA 5,16; PAL 5,03; CRZ 4,63; VAG 4,59; STS 4,54 … pior: REM 3,73; MIR 3,65; ACF 3,54
 
-## 6. Preços iniciais e valorização (fórmula proposta)
+## 6. Preços iniciais e valorização
 
-Preço inicial = 1 + 1.4 × média, entre 2 e 18; menos de 5 jogos = 3.
-Valorização = 0.25 × (pontos − média das últimas 5 rodadas jogadas), alta máx. 2, queda máx. 1.5, preço mín. 1.
+**Mínimo para valorizar (MPV)** = 0,50 × (preço × 0,65) + 0,50 × média das últimas 5 rodadas jogadas (sem histórico, só o preço).
+**Variação** = 0,30 × (pontos − MPV), com fator 0,5 / 0,6 / 0,7 / 0,8 / 0,9 nas rodadas 1 a 5; preço mínimo 1,00, sem teto por rodada. Não jogou = mantém o preço.
+**Preço inicial** = média de 2026 ÷ 0,65 (o "preço justo"), entre 2 e 25; menos de 5 jogos = 3.
 
 Os preços iniciais aqui usam a média da própria temporada simulada (em 2027 virão da média de 2026), então servem para ver a escala, não para prever.
 
+Preço inicial por posição:
+
 | Posição | Jogadores (5+ jogos) | Mín | P25 | Mediana | P75 | Máx |
 | --- | --- | --- | --- | --- | --- | --- |
-| GOL | 33 | 3,59 | 6,03 | 6,92 | 8,28 | 11,16 |
-| LAT | 87 | 2,80 | 6,54 | 8,16 | 9,46 | 13,40 |
-| ZAG | 104 | 2,61 | 5,84 | 7,30 | 8,37 | 11,57 |
-| MEI | 274 | 2,00 | 4,16 | 5,59 | 7,46 | 16,79 |
-| ATA | 101 | 2,00 | 3,26 | 4,87 | 6,94 | 12,73 |
-| TEC | 20 | 5,96 | 6,54 | 7,00 | 7,31 | 8,22 |
+| GOL | 33 | 2,85 | 5,53 | 6,50 | 8,00 | 11,17 |
+| LAT | 87 | 2,00 | 6,09 | 7,86 | 9,29 | 13,62 |
+| ZAG | 104 | 2,00 | 5,31 | 6,94 | 8,10 | 11,62 |
+| MEI | 274 | 2,00 | 3,47 | 5,05 | 7,11 | 17,35 |
+| ATA | 101 | 2,00 | 2,48 | 4,25 | 6,52 | 12,89 |
+| TEC | 20 | 5,45 | 6,08 | 6,58 | 6,94 | 7,93 |
 
-Custo de um 4-3-3 com as maiores médias de cada posição + o técnico mais caro: **150,21** (saldo inicial: 100). Time "mediano" (mediana de cada posição): **76,23**.
+Custo de um 4-3-3 com as maiores médias de cada posição + o técnico mais caro: **151,89** (saldo inicial: 100). Time "mediano" (mediana de cada posição): **70,57**.
 
-| Variações (jogador que jogou) | Valor |
+| Valorização ao longo da temporada (jogador que jogou) | Valor |
 | --- | --- |
-| Quantidade | 12025 |
-| Variação média absoluta | 0,74 |
-| P90 da variação absoluta | 1,50 |
-| Batendo no teto de alta | 4,9% |
-| Batendo no limite de queda | 5,2% |
-| No preço mínimo depois da rodada | 0,2% |
+| Variações calculadas | 12025 |
+| Variação média absoluta | 0,89 |
+| P90 da variação absoluta | 1,90 |
+| Maior alta / maior queda numa rodada | 8,07 / -4,24 |
+| No preço mínimo depois da rodada | 0,3% |
+| Preço médio dos regulares (10+ jogos): início → fim | 6,50 → 6,46 |
 
-Maiores altas na temporada: Michel Araújo (MEI) 4,69 → 10,93; Gabriel Brazão (GOL) 5,85 → 11,96; Agustín Giay (LAT) 10,27 → 16,11; William (LAT) 8,86 → 13,66; Matheus Bahia (MEI) 8,17 → 12,42.
+Maiores altas na temporada: Kaio César (MEI) 13,93 → 20,71; Everton (MEI) 8,78 → 15,34; Kaio Jorge (ATA) 11,84 → 17,74; Wallace Yan (MEI) 9,95 → 15,68; Keny Arroyo (MEI) 9,52 → 15,08.
 
-Maiores quedas: Alef Manga (MEI) 7,32 → 2,00; Vitor Bueno (MEI) 7,17 → 1,99; Arthur Cabral (ATA) 7,28 → 2,31; Victor Hugo (MEI) 7,51 → 2,63; Newton (ZAG) 5,70 → 1,00.
+Maiores quedas: Kevin Viveros (ATA) 12,88 → 7,60; Lucas Arcanjo (GOL) 8,56 → 4,80; Alef Manga (MEI) 6,94 → 3,64; Vitor Bueno (MEI) 6,77 → 3,57; Gonzalo Escobar (LAT) 9,22 → 6,07.
+
+### Calibragem: outras combinações
+
+Mesma fórmula, mudando pontos por moeda (escala dos preços) e moedas por ponto (quanto o preço mexe).
+
+| Pontos por moeda | Moedas por ponto | Time mediano | Time dos sonhos | Variação média | P90 | Maior alta / queda |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0,45 | 0,30 | 101,95 | 219,33 | 0,88 | 1,87 | 7,98 / -4,11 |
+| 0,45 | 0,40 | 101,95 | 219,33 | 1,18 | 2,52 | 10,73 / -5,60 |
+| 0,45 | 0,50 | 101,95 | 219,33 | 1,49 | 3,19 | 13,53 / -7,16 |
+| 0,55 | 0,30 | 83,37 | 179,51 | 0,89 | 1,88 | 8,03 / -4,17 |
+| 0,55 | 0,40 | 83,37 | 179,51 | 1,19 | 2,54 | 10,81 / -5,71 |
+| 0,55 | 0,50 | 83,37 | 179,51 | 1,50 | 3,22 | 13,63 / -7,31 |
+| 0,65 | 0,30 | 70,57 | 151,89 | 0,89 | 1,90 | 8,07 / -4,24 |
+| 0,65 | 0,40 | 70,57 | 151,89 | 1,20 | 2,56 | 10,88 / -5,81 |
+| 0,65 | 0,50 | 70,57 | 151,89 | 1,51 | 3,25 | 13,73 / -7,44 |

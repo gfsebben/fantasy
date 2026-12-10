@@ -3,6 +3,7 @@
 
 import type { LineupRules } from './lineup';
 import type { ScoutConfig } from './scouts';
+import type { InitialPriceConfig, ValuationConfig } from './valuation';
 
 export const LINEUP_RULES: LineupRules = {
   captainMultiplier: 1.5,
@@ -18,4 +19,29 @@ export const SCOUT_CONFIG: ScoutConfig = {
   cleanSheetMinMinutes: 1,
   // Na Sportmonks o passe decisivo inclui o que virou assistência; PD desconta a assistência.
   keyPassesIncludeAssists: true,
+};
+
+/**
+ * Preço e valorização de 2027 (aprovado em 10/12/2026). Espelha seasons.valuation_config
+ * (migração 20261210231000); um teste garante que os dois não divergem.
+ */
+export const VALUATION_CONFIG: ValuationConfig = {
+  // 0,65 = 0,45 ponto por moeda do padrão conhecido × 1,45, porque a tabela do Golaço FG
+  // dá em média 1,45 vez os pontos da tabela herdada (docs/simulacao-2026.md).
+  pointsPerCoin: 0.65,
+  recentWeight: 0.5,
+  recentWindow: 5,
+  coinsPerPoint: 0.3,
+  earlyRoundFactors: [0.5, 0.6, 0.7, 0.8, 0.9],
+  maxRise: null,
+  maxFall: null,
+  minPrice: 1,
+};
+
+export const INITIAL_PRICE_CONFIG: InitialPriceConfig = {
+  pointsPerCoin: VALUATION_CONFIG.pointsPerCoin,
+  min: 2,
+  max: 25,
+  minGames: 5,
+  defaultPrice: 3,
 };

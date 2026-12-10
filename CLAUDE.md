@@ -79,7 +79,7 @@ Formações permitidas: 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2, 5-4-1. Com 4 o
 - **Banco de reservas:** 1 reserva por posição (GOL, LAT, ZAG, MEI, ATA). Entra automaticamente no lugar do titular da mesma posição que **não entrou em campo**.
 - **Reserva de luxo:** o usuário marca 1 reserva como "de luxo". Se todos os titulares da posição dele jogaram, ele entra no lugar do titular de **menor pontuação da mesma posição**, desde que tenha pontuado mais que ele (titulares de outras posições não importam). Exemplo: os 3 atacantes titulares jogaram, o pior fez 3 pontos, a reserva de luxo atacante fez 4: ela assume a vaga. Se um titular da posição não entrou, a reserva de luxo entra como reserva comum.
 - **Técnico:** pontua a **média da pontuação de todos os jogadores do clube dele que entraram em campo** na partida (todos os que jogaram, não só os escalados no app).
-- **Jogo adiado ou cancelado:** jogadores daquele jogo ficam com 0 e não acionam o banco. Revisar essa regra antes do lançamento.
+- **Jogo adiado ou cancelado:** o jogo fica fora da rodada. Os jogadores escalados dele contam como se não tivessem entrado em campo: ficam com 0 e o reserva da posição entra, se houver (decidido em 10/12/2026). O técnico de um jogo adiado fica com 0.
 
 ## 6. Tabela de pontuação (aprovada)
 
@@ -93,15 +93,15 @@ Os valores ficam numa tabela do banco (`scoring_rules`), versionados por tempora
 | Assistência | A | +5,0 | Assists |
 | Defesa de pênalti | DP | +7,0 | Penalties saved |
 | Jogo sem sofrer gol (GOL, LAT, ZAG) | SG | +5,0 | Calculado: basta entrar em campo e o time não sofrer gol |
-| Finalização na trave | FT | +3,0 | A confirmar ("hit woodwork"). Sem esse dado, a trave conta como FD/FF |
+| Finalização na trave | FT | +3,0 | Hit woodwork (type 64, confirmado no Brasileirão 2026) |
 | Finalização defendida | FD | +1,2 | Calculado: chutes no alvo − gols |
 | Desarme | DS | +1,2 | Tackles |
-| Defesa (só GOL) | DE | +1,3 | A confirmar ("saves") |
+| Defesa (só GOL) | DE | +1,3 | Saves (type 57, confirmado) |
 | Pênalti sofrido | PS | +1,0 | Penalties won |
 | Finalização para fora | FF | +0,8 | Shots off target |
 | Falta sofrida | FS | +0,5 | Fouls drawn |
 | Passe incompleto (não vale para GOL) | PI | −0,1 | Calculado: passes − passes certos |
-| Impedimento | IM | −0,1 | A confirmar ("offsides") |
+| Impedimento | IM | −0,1 | Offsides (type 51, confirmado) |
 | Falta cometida | FC | −0,3 | Fouls |
 | Cartão amarelo | CA | −1,0 | Yellow cards |
 | Gol sofrido (só GOL) | GS | −1,0 | Calculado: gols do adversário com ele em campo |
@@ -124,9 +124,9 @@ Os valores dos scouts novos são iniciais. Antes do lançamento, rodar a **tempo
 
 ## 7. Mercado e valorização
 
-- Moeda virtual própria (nome a definir, nunca "cartoletas"). Saldo inicial: 100.
-- O mercado **fecha** em horário configurável antes do primeiro jogo da rodada e **abre** depois da consolidação da rodada anterior.
-- **Valorização:** fórmula própria e configurável. Proposta inicial: variação de preço proporcional a (pontuação na rodada − média recente do jogador), com limites de alta e de queda por rodada e preço mínimo. Calibrar na simulação de 2026. Preços iniciais da temporada vêm da média de 2026 de cada jogador.
+- Moeda virtual: **Ginga**, símbolo **G$** (plural "gingas"; ex.: "G$ 18,40"). Nunca "cartoletas". Saldo inicial: G$ 100.
+- O mercado **fecha 30 minutos antes do primeiro jogo da rodada** (`seasons.market_close_minutes_before`, decidido em 10/12/2026) e **abre** depois da consolidação da rodada anterior.
+- **Valorização:** fórmula própria e configurável, com o mesmo comportamento que o cartoleiro conhece (pedido do Gabriel em 10/12/2026): cada jogador tem um **mínimo para valorizar** (ligado ao preço e às últimas pontuações) e a variação é proporcional a (pontos − mínimo). Começo de temporada mexe menos. Preços iniciais = média de 2026 do jogador convertida em preço. **Aprovado em 10/12/2026**, parâmetros em `seasons.valuation_config`: mínimo para valorizar = 50% × preço × 0,65 + 50% × média das últimas 5 rodadas jogadas; variação = 0,30 × (pontos − mínimo), com fator 0,5/0,6/0,7/0,8/0,9 nas rodadas 1 a 5; sem teto por rodada; preço mínimo G$ 1; preço inicial = média de 2026 ÷ 0,65, entre G$ 2 e G$ 25 (menos de 5 jogos: G$ 3).
 - Jogador sem jogo na rodada mantém o preço.
 
 ## 8. Modelo de dados (núcleo)
@@ -163,7 +163,4 @@ Opção futura: o dono da liga define uma inscrição, os participantes pagam no
 
 ## 12. Decisões ainda pendentes
 
-- Regra de jogo adiado. (SG decidido em 10/12/2026: basta entrar em campo e o time não sofrer gol.)
-- Nome da moeda virtual.
-- Horário de fechamento do mercado (quantos minutos antes do 1º jogo).
-- Confirmação de FT, DE e IM na Sportmonks.
+- Nenhuma no momento.
