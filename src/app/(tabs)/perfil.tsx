@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Button } from '@/components/Button';
@@ -9,6 +9,7 @@ import { TextField } from '@/components/TextField';
 import { deleteAccount, signOut, useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useGameState } from '@/lib/game-state';
+import { enablePush, getPushStatus, type PushStatus } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radii, spacing, typography } from '@/theme/theme';
 
@@ -20,6 +21,21 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [push, setPush] = useState<PushStatus | null>(null);
+
+  useEffect(() => {
+    void getPushStatus().then(setPush);
+  }, []);
+
+  async function turnOnPush() {
+    try {
+      const status = await enablePush();
+      setPush(status);
+      if (status === 'unsupported') setMessage({ text: 'Os avisos ainda não estão disponíveis nesta versão do app.', tone: 'info' });
+    } catch (e) {
+      setMessage({ text: friendlyError(e), tone: 'error' });
+    }
+  }
 
   useEffect(() => {
     setDisplayName(state?.profile?.display_name ?? '');
@@ -77,6 +93,22 @@ export default function ProfileScreen() {
           <TextField label="Nome do time" value={teamName} onChangeText={setTeamName} maxLength={30} />
           <Button title="Salvar" loading={busy === 'save'} disabled={!dirty} onPress={save} />
         </View>
+
+        {push && push !== 'unsupported' ? (
+          <View style={styles.card}>
+            <Text style={styles.overline}>Avisos</Text>
+            <Text style={styles.text}>
+              Mercado fechando, gol ou assistência do seu capitão e o resultado de cada rodada.
+            </Text>
+            {push === 'granted' ? (
+              <Text style={[styles.text, { color: colors.brand, fontFamily: fonts.bodyBold }]}>Avisos ligados neste aparelho.</Text>
+            ) : push === 'denied' ? (
+              <Button title="Abrir ajustes do aparelho" variant="outline" onPress={() => void Linking.openSettings()} />
+            ) : (
+              <Button title="Ativar avisos" variant="outline" onPress={turnOnPush} />
+            )}
+          </View>
+        ) : null}
 
         <View style={styles.card}>
           <Text style={styles.overline}>Conta</Text>

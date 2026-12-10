@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { GameStateProvider, useGameState } from '@/lib/game-state';
 import { LineupStoreProvider } from '@/lib/lineup-store';
 import { usePendingInviteRedirect } from '@/lib/pending-invite';
+import { usePushNotifications } from '@/lib/push';
 import { colors, fontAssets } from '@/theme/theme';
 
 export default function RootLayout() {
@@ -48,6 +49,7 @@ function RootNavigator() {
   const initialPath = useRef<string | null>(null);
   if (initialPath.current === null) initialPath.current = pathname;
   const ready = !initializing && !(signedIn && loading && !state);
+  usePushNotifications(ready && signedIn && hasTeam);
   useEffect(() => {
     const target = initialPath.current;
     if (!ready || !signedIn || !hasTeam || !target) return;

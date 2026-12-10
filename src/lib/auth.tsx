@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { forgetPushToken } from './push';
 import { supabase } from './supabase';
 
 // Fecha a janela do navegador quando o Google devolve o usuário para o app (web).
@@ -142,6 +143,7 @@ export async function verifyEmailCode(email: string, code: string) {
 }
 
 export async function signOut() {
+  await forgetPushToken().catch(() => undefined);
   await supabase.auth.signOut();
 }
 

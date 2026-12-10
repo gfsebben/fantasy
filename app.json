@@ -27,7 +27,13 @@
       "expo-status-bar",
       "expo-font",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-notifications",
+        {
+          "color": "#0E4D2F"
+        }
+      ]
     ],
     "scheme": "golacofg",
     "experiments": {
