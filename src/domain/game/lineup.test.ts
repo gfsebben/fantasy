@@ -98,6 +98,14 @@ describe('validateLineup', () => {
 });
 
 describe('regras decididas (LINEUP_RULES)', () => {
+  it('reserva de luxo que entra no lugar do capitão (que jogou e foi o pior) herda a braçadeira', () => {
+    // Decisão do Gabriel, 10/12/2026: o capitão 9 fez 1, a reserva de luxo 29 fez 4 e assume com ×1,5.
+    const lux = { ...base, luxuryReserveId: 29 };
+    const score = scoreLineup(lux, results({ 9: played(1), 29: played(4) }), LINEUP_RULES);
+    expect(score.entries.find((e) => e.playerId === 29)).toMatchObject({ role: 'luxury_reserve', replacedPlayerId: 9, isCaptain: true, points: 6 });
+    expect(score.entries.filter((e) => e.isCaptain)).toHaveLength(1);
+  });
+
   it('capitão com jogo adiado: o reserva entra e herda a braçadeira', () => {
     const r = results({ 29: played(6) });
     r.set(9, postponed);
