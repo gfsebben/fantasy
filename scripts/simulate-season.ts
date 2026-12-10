@@ -30,19 +30,19 @@ import { initialPrice, nextPrice, type InitialPriceConfig, type ValuationConfig 
 const NEW_SCOUTS: readonly ScoutCode[] = ['IN', 'PD', 'DR', 'CT', 'GP'];
 
 export const PROPOSED_INITIAL_PRICE: InitialPriceConfig = {
-  base: 2,
-  perPoint: 2,
+  base: 1,
+  perPoint: 1.4,
   min: 2,
-  max: 25,
+  max: 18,
   minGames: 5,
   defaultPrice: 3,
 };
 
 export const PROPOSED_VALUATION: ValuationConfig = {
-  sensitivity: 0.35,
+  sensitivity: 0.25,
   recentWindow: 5,
-  maxRise: 2.5,
-  maxFall: 2,
+  maxRise: 2,
+  maxFall: 1.5,
   minPrice: 1,
 };
 
@@ -64,6 +64,20 @@ const scoutConfig: ScoutConfig = {
   keyPassesIncludeAssists: arg('key-passes-include-assists', 'true') === 'true',
 };
 const outFile = arg('out');
+
+// --rules "IN=0.5,CT=0.1,GP=off": testa outra tabela sem mexer na migração.
+const ruleOverrides = new Map<string, number | 'off'>();
+for (const item of (arg('rules') ?? '').split(',').filter(Boolean)) {
+  const [code, value] = item.split('=');
+  if (!code || value === undefined) throw new Error(`--rules inválido: ${item}`);
+  ruleOverrides.set(code.trim(), value.trim() === 'off' ? 'off' : Number(value));
+}
+for (const key of ['base', 'perPoint'] as const) {
+  const v = arg(`price-${key === 'perPoint' ? 'per-point' : key}`);
+  if (v !== undefined) PROPOSED_INITIAL_PRICE[key] = Number(v);
+}
+const sens = arg('sensitivity');
+if (sens !== undefined) PROPOSED_VALUATION.sensitivity = Number(sens);
 
 // ---------------------------------------------------------------------------
 // Carga
@@ -177,7 +191,11 @@ function scoreSeason(rules: readonly ScoringRule[], config: ScoutConfig) {
   return { appearances, coaches, statusCount };
 }
 
-const rules = loadSeedScoringRules();
+const rules = loadSeedScoringRules().map((r) => {
+  const o = ruleOverrides.get(r.code);
+  if (o === undefined) return r;
+  return o === 'off' ? { ...r, enabled: false } : { ...r, points: o };
+});
 const season = scoreSeason(rules, scoutConfig);
 
 // ---------------------------------------------------------------------------
@@ -210,6 +228,7 @@ say();
 say(`Dados: ${fixtures.length} jogos lidos de \`${fixturesDir}\` (${files.length} arquivos, ${loadErrors.length} com erro), rodadas ${rounds[0] ?? '–'} a ${rounds.at(-1) ?? '–'}.`);
 say(`Situação: ${season.statusCount.finished} finalizados, ${season.statusCount.postponed} adiados, ${season.statusCount.cancelled} cancelados, ${season.statusCount.notFinished} sem resultado.`);
 say(`Jogadores: ${players.size} (posição pela escalação: ${positionSource.lineup}; pelo cadastro: ${positionSource.profile}; defensor sem detalhe tratado como ZAG: ${positionSource.fallbackDefender}; sem posição: ${positionSource.unknown}).`);
+if (ruleOverrides.size) say(`**Tabela alterada para teste:** ${[...ruleOverrides].map(([c, v]) => `${c}=${v}`).join(', ')}.`);
 say(`Parâmetros: SG com no mínimo ${scoutConfig.cleanSheetMinMinutes} min em campo; PD desconta assistência: ${scoutConfig.keyPassesIncludeAssists ? 'sim' : 'não'}.`);
 if (loadErrors.length) say(`\nErros de leitura: ${loadErrors.slice(0, 10).join('; ')}`);
 say();
