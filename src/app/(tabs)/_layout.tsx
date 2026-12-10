@@ -8,6 +8,7 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'Início', icon: 'home' },
   { name: 'mercado', title: 'Mercado', icon: 'market' },
   { name: 'escalacao', title: 'Escalação', icon: 'lineup' },
+  { name: 'ligas', title: 'Ligas', icon: 'leagues' },
   { name: 'perfil', title: 'Perfil', icon: 'profile' },
 ];
 
