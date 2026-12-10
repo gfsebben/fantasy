@@ -2,8 +2,8 @@
 // Código puro (sem APIs do Deno) para rodar tanto na Edge Function quanto no Vitest.
 //
 // Os type_ids vêm da documentação da Sportmonks (estatísticas por jogador) e do
-// script tools/sportmonks_scout_check.py. Ainda NÃO foram conferidos com payloads
-// reais do Brasileirão (conta pendente). FT, DE e IM seguem "a confirmar" (seção 12).
+// script tools/sportmonks_scout_check.py. Conferidos em 10/12/2026 com 20 jogos do Brasileirão 2026
+// (season 26763): os 25 scouts aparecem, inclusive FT (64), DE (57) e IM (51).
 
 export type ScoutCode =
   | 'G' | 'A' | 'DP' | 'SG' | 'FT' | 'FD' | 'DS' | 'DE' | 'PS' | 'FF' | 'FS' | 'PI' | 'IM'
@@ -14,6 +14,11 @@ export const SPORTMONKS_TYPE_IDS = {
   GOALS: 52,
   ASSISTS: 79,
   PENALTIES: 47, // traz o detalhamento won/scored/committed/saved/missed
+  // Pênaltis por jogador (vistos em lineups.details do Brasileirão e da Superliga, dez/2026).
+  PENALTIES_MISSES: 112,
+  PENALTIES_SAVED: 113,
+  PENALTIES_COMMITTED: 114,
+  PENALTIES_WON: 115,
   HIT_WOODWORK: 64,
   SHOTS_ON_TARGET: 86,
   SHOTS_OFF_TARGET: 41,
