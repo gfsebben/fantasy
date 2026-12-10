@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { scoreLineup, validateLineup, type Lineup, type LineupRules, type PlayerId } from './lineup';
 import type { PlayerRoundResult } from './round';
+import { LINEUP_RULES } from './season-rules';
 
 const rules: LineupRules = {
   captainMultiplier: 1.5,
@@ -83,6 +84,26 @@ describe('validateLineup', () => {
     expect(validateLineup(base, { balance: 99.99, prices })).toEqual([{ code: 'over_budget', cost: 100, balance: 99.99 }]);
     prices.delete(50);
     expect(validateLineup(base, { balance: 100, prices }).map((e) => e.code)).toContain('missing_price');
+  });
+});
+
+describe('regras decididas (LINEUP_RULES)', () => {
+  it('capitão que não entrou: o reserva herda a braçadeira', () => {
+    const score = scoreLineup(base, results({ 9: dnp, 29: played(6) }), LINEUP_RULES);
+    expect(score.entries.find((e) => e.playerId === 29)).toMatchObject({ isCaptain: true, points: 9 });
+  });
+
+  it('exemplo do Gabriel: 3 atacantes jogaram, o pior fez 3, a reserva de luxo fez 4 e entra', () => {
+    const lineup = { ...base, captainId: 1, luxuryReserveId: 29 };
+    const score = scoreLineup(lineup, results({ 9: played(8), 10: played(5), 11: played(3), 29: played(4) }), LINEUP_RULES);
+    expect(score.entries.find((e) => e.playerId === 29)).toMatchObject({ role: 'luxury_reserve', replacedPlayerId: 11, points: 4 });
+    expect(score.entries.map((e) => e.playerId)).not.toContain(11);
+  });
+
+  it('titular de outra posição sem jogar não impede a reserva de luxo', () => {
+    const lineup = { ...base, captainId: 1, luxuryReserveId: 29 };
+    const score = scoreLineup(lineup, results({ 6: dnp, 26: dnp, 11: played(3), 29: played(4) }), LINEUP_RULES);
+    expect(score.entries.map((e) => e.playerId)).toContain(29);
   });
 });
 

@@ -21,6 +21,7 @@ import { OUTFIELD_POSITIONS, type OutfieldPosition } from '../src/domain/formati
 import { mean } from '../src/domain/game/points';
 import { coachRoundResult, type PlayerRoundResult } from '../src/domain/game/round';
 import { deriveScouts, scoreScouts, SCOUT_CODES, type ScoringRule, type ScoutCode, type ScoutConfig } from '../src/domain/game/scouts';
+import { SCOUT_CONFIG } from '../src/domain/game/season-rules';
 import { loadSeedScoringRules } from '../src/domain/game/seed-rules';
 import { initialPrice, nextPrice, type InitialPriceConfig, type ValuationConfig } from '../src/domain/game/valuation';
 
@@ -60,8 +61,8 @@ if (!dataDir) {
   process.exit(1);
 }
 const scoutConfig: ScoutConfig = {
-  cleanSheetMinMinutes: Number(arg('sg-min-minutes', '1')),
-  keyPassesIncludeAssists: arg('key-passes-include-assists', 'true') === 'true',
+  cleanSheetMinMinutes: Number(arg('sg-min-minutes', String(SCOUT_CONFIG.cleanSheetMinMinutes))),
+  keyPassesIncludeAssists: arg('key-passes-include-assists', String(SCOUT_CONFIG.keyPassesIncludeAssists)) === 'true',
 };
 const outFile = arg('out');
 
@@ -298,7 +299,7 @@ say(table(['Scout', ...OUTFIELD_POSITIONS], scoutRows));
 say();
 
 // 4. SG x minutos mínimos
-say('## 4. SG conforme os minutos mínimos em campo (decisão pendente)');
+say('## 4. SG conforme os minutos mínimos em campo (decidido: basta entrar)');
 say();
 const sgRows: (string | number)[][] = [];
 for (const minutes of [1, 30, 45, 60, 90]) {

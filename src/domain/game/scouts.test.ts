@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { deriveScouts, scoreScouts, type ScoringRule, type ScoutConfig } from './scouts';
+import { SCOUT_CONFIG } from './season-rules';
 import { loadSeedScoringRules } from './seed-rules';
 
 const rules = loadSeedScoringRules();
@@ -13,6 +14,11 @@ describe('tabela de pontuação', () => {
   it('vem da migração aprovada, com os 25 scouts', () => {
     expect(rules).toHaveLength(25);
     expect(new Set(rules.map((r) => r.code)).size).toBe(25);
+  });
+
+  it('aplica os ajustes de migrações posteriores (calibração de 10/12/2026)', () => {
+    expect(pts('IN')).toBe(0.6);
+    expect(pts('DE')).toBe(1.3);
   });
 });
 
@@ -45,6 +51,11 @@ describe('deriveScouts', () => {
     const min45 = { ...config, cleanSheetMinMinutes: 45 };
     expect(deriveScouts({ minutes: 30 }, clean, min45).SG).toBeUndefined();
     expect(deriveScouts({ minutes: 45 }, clean, min45).SG).toBe(1);
+  });
+
+  it('regra decidida: basta entrar em campo e o time não sofrer gol', () => {
+    expect(deriveScouts({ minutes: 1 }, clean, SCOUT_CONFIG).SG).toBe(1);
+    expect(deriveScouts({ minutes: 1 }, { teamGoalsConceded: 1 }, SCOUT_CONFIG).SG).toBeUndefined();
   });
 
   it('GS e GC vêm direto das estatísticas', () => {
