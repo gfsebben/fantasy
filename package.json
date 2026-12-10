@@ -24,6 +24,7 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "supabase": "^3.6.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
@@ -38,7 +39,8 @@
     "test:watch": "vitest",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "db:test:plain": "bash supabase/tests/plain-postgres/run.sh"
+    "db:test:plain": "bash supabase/tests/plain-postgres/run.sh",
+    "simulate": "tsx scripts/simulate-season.ts"
   },
   "private": true
 }

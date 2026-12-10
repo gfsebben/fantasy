@@ -14,6 +14,11 @@ export const SPORTMONKS_TYPE_IDS = {
   GOALS: 52,
   ASSISTS: 79,
   PENALTIES: 47, // traz o detalhamento won/scored/committed/saved/missed
+  // Pênaltis por jogador (vistos em lineups.details do Brasileirão e da Superliga, dez/2026).
+  PENALTIES_MISSES: 112,
+  PENALTIES_SAVED: 113,
+  PENALTIES_COMMITTED: 114,
+  PENALTIES_WON: 115,
   HIT_WOODWORK: 64,
   SHOTS_ON_TARGET: 86,
   SHOTS_OFF_TARGET: 41,

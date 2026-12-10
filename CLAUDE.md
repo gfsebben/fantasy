@@ -75,9 +75,9 @@ Formações permitidas: 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2, 5-4-1. Com 4 o
 ## 5. Regras do jogo
 
 - **Escalação:** 11 jogadores na formação escolhida + 1 técnico, respeitando o saldo de moeda virtual.
-- **Capitão:** 1 jogador de linha ou goleiro, que pontua **×1,5**.
+- **Capitão:** 1 jogador de linha ou goleiro, que pontua **×1,5**. Se ele não entrar em campo, o reserva que entra no lugar dele herda a braçadeira (×1,5).
 - **Banco de reservas:** 1 reserva por posição (GOL, LAT, ZAG, MEI, ATA). Entra automaticamente no lugar do titular da mesma posição que **não entrou em campo**.
-- **Reserva de luxo:** o usuário marca 1 reserva como "de luxo". Se todos os titulares jogaram, ele entra no lugar do titular de **menor pontuação da mesma posição**, desde que tenha pontuado mais que ele.
+- **Reserva de luxo:** o usuário marca 1 reserva como "de luxo". Se todos os titulares da posição dele jogaram, ele entra no lugar do titular de **menor pontuação da mesma posição**, desde que tenha pontuado mais que ele (titulares de outras posições não importam). Exemplo: os 3 atacantes titulares jogaram, o pior fez 3 pontos, a reserva de luxo atacante fez 4: ela assume a vaga. Se um titular da posição não entrou, a reserva de luxo entra como reserva comum.
 - **Técnico:** pontua a **média da pontuação de todos os jogadores do clube dele que entraram em campo** na partida (todos os que jogaram, não só os escalados no app).
 - **Jogo adiado ou cancelado:** jogadores daquele jogo ficam com 0 e não acionam o banco. Revisar essa regra antes do lançamento.
 
@@ -92,11 +92,11 @@ Os valores ficam numa tabela do banco (`scoring_rules`), versionados por tempora
 | Gol | G | +8,0 | Goals |
 | Assistência | A | +5,0 | Assists |
 | Defesa de pênalti | DP | +7,0 | Penalties saved |
-| Jogo sem sofrer gol (GOL, LAT, ZAG) | SG | +5,0 | Calculado: placar + minutos em campo |
+| Jogo sem sofrer gol (GOL, LAT, ZAG) | SG | +5,0 | Calculado: basta entrar em campo e o time não sofrer gol |
 | Finalização na trave | FT | +3,0 | A confirmar ("hit woodwork"). Sem esse dado, a trave conta como FD/FF |
 | Finalização defendida | FD | +1,2 | Calculado: chutes no alvo − gols |
 | Desarme | DS | +1,2 | Tackles |
-| Defesa (só GOL) | DE | +1,0 | A confirmar ("saves") |
+| Defesa (só GOL) | DE | +1,3 | A confirmar ("saves") |
 | Pênalti sofrido | PS | +1,0 | Penalties won |
 | Finalização para fora | FF | +0,8 | Shots off target |
 | Falta sofrida | FS | +0,5 | Fouls drawn |
@@ -114,13 +114,13 @@ Os valores ficam numa tabela do banco (`scoring_rules`), versionados por tempora
 
 | Scout | Sigla | Pontos | Origem na Sportmonks | Regra |
 |---|---|---|---|---|
-| Interceptação | IN | +0,8 | Interceptions | |
+| Interceptação | IN | +0,6 | Interceptions | |
 | Passe decisivo | PD | +0,8 | Key passes | Só conta se o lance **não** virou assistência (não contar duas vezes) |
 | Drible certo | DR | +0,5 | Successful dribbles | |
 | Corte | CT | +0,2 | Clearances | Valor baixo de propósito |
 | Grande chance perdida | GP | −0,8 | Big chances missed | Opcional: pode ser desligado em `scoring_rules` |
 
-Os valores dos scouts novos são iniciais. Antes do lançamento, rodar a **temporada 2026 inteira simulada** com dados da Sportmonks e comparar a pontuação média por posição. Se algum setor ficar desequilibrado, propor ajuste com os números.
+Os valores dos scouts novos são iniciais. Antes do lançamento, rodar a **temporada 2026 inteira simulada** com dados da Sportmonks e comparar a pontuação média por posição. Se algum setor ficar desequilibrado, propor ajuste com os números. Calibração aprovada em 10/12/2026 com a simulação de 2026: IN 0,8 → 0,6 e DE 1,0 → 1,3 (`docs/simulacao-2026.md`).
 
 ## 7. Mercado e valorização
 
@@ -163,7 +163,7 @@ Opção futura: o dono da liga define uma inscrição, os participantes pagam no
 
 ## 12. Decisões ainda pendentes
 
-- Regra exata do SG (minutos mínimos em campo) e de jogo adiado.
+- Regra de jogo adiado. (SG decidido em 10/12/2026: basta entrar em campo e o time não sofrer gol.)
 - Nome da moeda virtual.
 - Horário de fechamento do mercado (quantos minutos antes do 1º jogo).
 - Confirmação de FT, DE e IM na Sportmonks.
