@@ -196,7 +196,14 @@ export default function LineupScreen() {
         ]}
       />
       <ScrollView contentContainerStyle={styles.body}>
-        {!marketOpen && status ? <Notice text={status.detail} /> : null}
+        {!marketOpen && status ? (
+          <>
+            <Notice text={status.detail} />
+            {state?.round && state.round.status !== 'scheduled' ? (
+              <Button title="Acompanhar a rodada ao vivo" variant="accent" onPress={() => router.push('/rodada')} />
+            ) : null}
+          </>
+        ) : null}
         {store.error ? <Notice tone="error" text={friendlyError(store.error)} /> : null}
 
         <View style={styles.pitch}>

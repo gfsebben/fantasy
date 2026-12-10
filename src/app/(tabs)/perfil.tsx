@@ -22,9 +22,11 @@ export default function ProfileScreen() {
   const [message, setMessage] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [push, setPush] = useState<PushStatus | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     void getPushStatus().then(setPush);
+    void supabase.rpc('am_i_admin').then(({ data }) => setIsAdmin(Boolean(data)));
   }, []);
 
   async function turnOnPush() {
@@ -107,6 +109,15 @@ export default function ProfileScreen() {
             ) : (
               <Button title="Ativar avisos" variant="outline" onPress={turnOnPush} />
             )}
+          </View>
+        ) : null}
+
+        {isAdmin ? (
+          <View style={styles.card}>
+            <Text style={styles.overline}>Administração</Text>
+            <Link href="/admin/posicoes" style={styles.link}>
+              Jogadores sem posição
+            </Link>
           </View>
         ) : null}
 

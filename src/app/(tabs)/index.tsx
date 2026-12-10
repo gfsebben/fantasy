@@ -106,7 +106,8 @@ export default function HomeScreen() {
                 </Text>
               ) : null}
               <Text style={styles.text}>{status?.detail}</Text>
-              <Button title="Ver escalação" variant="outline" onPress={() => router.navigate('/escalacao')} />
+              <Button title="Acompanhar a rodada" variant="accent" onPress={() => router.push('/rodada')} />
+              <Button title="Ver escalação" variant="ghost" onPress={() => router.navigate('/escalacao')} />
             </>
           )}
         </View>
