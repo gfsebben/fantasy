@@ -10,15 +10,15 @@ const ctx = { teamGoalsConceded: 1 };
 const pts = (code: string) => rules.find((r) => r.code === code)!.points;
 
 describe('playerRoundResult', () => {
-  it('jogo adiado ou cancelado: 0 e status void (não aciona o banco)', () => {
+  it('jogo adiado ou cancelado: conta como se não tivesse entrado em campo (aciona o banco)', () => {
     for (const matchStatus of ['postponed', 'cancelled'] as const) {
       expect(playerRoundResult({ position: 'ATA', matchStatus, stats: { minutes: 90, goals: 2 }, context: ctx }, rules, config))
-        .toEqual({ status: 'void', points: 0 });
+        .toEqual({ status: 'did_not_play', points: 0 });
     }
   });
 
-  it('clube sem jogo na rodada: void', () => {
-    expect(playerRoundResult({ position: 'ATA', matchStatus: null, stats: null, context: ctx }, rules, config).status).toBe('void');
+  it('clube sem jogo na rodada: did_not_play', () => {
+    expect(playerRoundResult({ position: 'ATA', matchStatus: null, stats: null, context: ctx }, rules, config).status).toBe('did_not_play');
   });
 
   it('reserva que não entrou: did_not_play com 0', () => {
@@ -54,7 +54,7 @@ describe('coachRoundResult', () => {
     expect(coachRoundResult('finished', [{ status: 'played', points: -4.3 }, { status: 'played', points: 2.3 }]).points).toBe(-1);
   });
 
-  it('jogo adiado: técnico fica com 0', () => {
-    expect(coachRoundResult('postponed', [{ status: 'void', points: 0 }])).toEqual({ status: 'void', points: 0 });
+  it('jogo adiado: técnico fica com 0 (técnico não tem reserva)', () => {
+    expect(coachRoundResult('postponed', [{ status: 'did_not_play', points: 0 }])).toEqual({ status: 'did_not_play', points: 0 });
   });
 });

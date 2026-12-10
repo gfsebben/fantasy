@@ -102,3 +102,8 @@ reset role;
 -- Exclusão de conta pelo servidor funciona mesmo com o mercado fechado (LGPD/Apple)
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 select pg_temp.check((select count(*) = 0 from public.teams), 'conta excluída apaga o time');
+
+-- Configuração da temporada 2027 (decisões do Gabriel)
+select pg_temp.check((select market_close_minutes_before = 30 from public.seasons where year = 2027), 'mercado de 2027 fecha 30 min antes');
+select pg_temp.check((select points = 0.6 from public.scoring_rules where code = 'IN'), 'IN calibrado em 0,6');
+select pg_temp.check((select points = 1.3 from public.scoring_rules where code = 'DE'), 'DE calibrado em 1,3');

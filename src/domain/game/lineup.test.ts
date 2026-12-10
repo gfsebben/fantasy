@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { scoreLineup, validateLineup, type Lineup, type LineupRules, type PlayerId } from './lineup';
-import type { PlayerRoundResult } from './round';
-import { LINEUP_RULES } from './season-rules';
+import { playerRoundResult, type PlayerRoundResult } from './round';
+import { LINEUP_RULES, SCOUT_CONFIG } from './season-rules';
+import { loadSeedScoringRules } from './seed-rules';
 
 const rules: LineupRules = {
   captainMultiplier: 1.5,
@@ -49,7 +50,12 @@ function results(overrides: Record<number, PlayerRoundResult> = {}): Map<PlayerI
 }
 const played = (points: number): PlayerRoundResult => ({ status: 'played', points });
 const dnp: PlayerRoundResult = { status: 'did_not_play', points: 0 };
-const voided: PlayerRoundResult = { status: 'void', points: 0 };
+// Jogador de jogo adiado, calculado pelo motor (não montado à mão).
+const postponed: PlayerRoundResult = playerRoundResult(
+  { position: 'MEI', matchStatus: 'postponed', stats: null, context: { teamGoalsConceded: 0 } },
+  loadSeedScoringRules(),
+  SCOUT_CONFIG,
+);
 const ids = (score: ReturnType<typeof scoreLineup>) => score.entries.map((e) => e.playerId);
 
 describe('validateLineup', () => {
@@ -88,6 +94,12 @@ describe('validateLineup', () => {
 });
 
 describe('regras decididas (LINEUP_RULES)', () => {
+  it('capitão com jogo adiado: o reserva entra e herda a braçadeira', () => {
+    const r = results({ 29: played(6) });
+    r.set(9, postponed);
+    expect(scoreLineup(base, r, LINEUP_RULES).entries.find((e) => e.playerId === 29)).toMatchObject({ isCaptain: true, points: 9 });
+  });
+
   it('capitão que não entrou: o reserva herda a braçadeira', () => {
     const score = scoreLineup(base, results({ 9: dnp, 29: played(6) }), LINEUP_RULES);
     expect(score.entries.find((e) => e.playerId === 29)).toMatchObject({ isCaptain: true, points: 9 });
@@ -126,10 +138,15 @@ describe('scoreLineup', () => {
     expect(score.total).toBe(9 * 2 + 3 + 7 + 3); // 9 titulares + capitão 3 + reserva 7 + técnico 3
   });
 
-  it('jogo adiado não aciona o banco', () => {
-    const score = scoreLineup(base, results({ 6: voided, 26: played(7) }), rules);
-    expect(ids(score)).toContain(6);
-    expect(ids(score)).not.toContain(26);
+  it('jogo adiado: o titular conta como se não tivesse entrado e o reserva da posição entra', () => {
+    const score = scoreLineup(base, results({ 6: postponed, 26: played(7) }), rules);
+    expect(ids(score)).not.toContain(6);
+    expect(score.entries.find((e) => e.playerId === 26)).toMatchObject({ role: 'substitute', replacedPlayerId: 6, points: 7 });
+  });
+
+  it('jogo adiado sem reserva na posição: o titular fica com 0', () => {
+    const noMeiBench = { ...base, bench: base.bench.filter((p) => p.position !== 'MEI') };
+    expect(scoreLineup(noMeiBench, results({ 6: postponed }), rules).entries.find((e) => e.playerId === 6)!.points).toBe(0);
   });
 
   it('reserva que também não jogou não entra', () => {
@@ -139,7 +156,7 @@ describe('scoreLineup', () => {
   });
 
   it('reserva de jogo adiado não entra', () => {
-    expect(ids(scoreLineup(base, results({ 6: dnp, 26: voided }), rules))).toContain(6);
+    expect(ids(scoreLineup(base, results({ 6: dnp, 26: postponed }), rules))).toContain(6);
   });
 
   it('dois titulares da mesma posição sem jogar: o único reserva cobre só um', () => {
@@ -150,7 +167,7 @@ describe('scoreLineup', () => {
 
   it('técnico não tem reserva: técnico sem jogo fica com 0', () => {
     const r = results();
-    r.set(50, voided);
+    r.set(50, postponed);
     expect(scoreLineup(base, r, rules).entries.find((e) => e.role === 'coach')!.points).toBe(0);
   });
 
@@ -200,8 +217,10 @@ describe('scoreLineup', () => {
       expect(ids(scoreLineup(luxury, r, { ...rules, luxuryReserveRequires: 'all_starters_played' }))).not.toContain(26);
     });
 
-    it('titular da posição com jogo adiado: não houve "todos jogaram", luxo não entra', () => {
-      expect(ids(scoreLineup(luxury, results({ 6: voided, 7: played(-1), 26: played(4) }), rules))).not.toContain(26);
+    it('titular da posição com jogo adiado: a reserva de luxo entra no lugar dele como reserva comum', () => {
+      const score = scoreLineup(luxury, results({ 6: postponed, 7: played(-1), 26: played(4) }), rules);
+      expect(score.entries.find((e) => e.playerId === 26)).toMatchObject({ role: 'substitute', replacedPlayerId: 6 });
+      expect(ids(score)).toContain(7);
     });
 
     it('luxo no lugar do capitão: braçadeira segue a regra configurada', () => {

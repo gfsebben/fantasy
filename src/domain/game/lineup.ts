@@ -124,8 +124,7 @@ const NO_RESULT: PlayerRoundResult = { status: 'did_not_play', points: 0 };
  * Pontua a escalação de um usuário na rodada.
  *
  * 1. Banco: o reserva entra no lugar do titular da mesma posição que não entrou em campo
- *    ('did_not_play'). Titular de jogo adiado/cancelado ('void') não aciona o banco.
- *    Reserva que também não jogou não entra.
+ *    ('did_not_play', inclusive jogo adiado ou cancelado). Reserva que também não jogou não entra.
  * 2. Reserva de luxo: se não entrou pelo passo 1 e a condição de "todos jogaram" vale,
  *    entra no lugar do titular de menor pontuação da mesma posição, desde que tenha
  *    pontuado MAIS que ele (empate não troca).
