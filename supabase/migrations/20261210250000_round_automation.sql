@@ -5,7 +5,8 @@
 --   2. descobre o que a Edge Function score-round precisa rodar (private.due_scoring_jobs) e chama:
 --      - live: há jogo ao vivo ou começando (temporada com dados da Sportmonks);
 --      - replay_tick: temporada de testes que reproduz jogos já gravados, em ritmo acelerado;
---      - consolidate: rodada com todos os jogos encerrados há mais que seasons.consolidation_delay.
+--      - consolidate: rodada com todos os jogos encerrados e já no horário de consolidação
+--        (rounds.consolidate_at_override, ou fim do último jogo + seasons.consolidation_delay: 8 h em 2027).
 -- A consolidação grava pontuação final, ranking, preços e patrimônio, e abre o mercado da rodada
 -- seguinte (public.open_round_market).
 
@@ -14,6 +15,16 @@ alter table public.seasons
   add column data_source text not null default 'sportmonks' check (data_source in ('sportmonks', 'replay')),
   -- Só para replay: { "matchMinutes": 15 } = quanto tempo real dura cada jogo reproduzido.
   add column replay_config jsonb;
+
+-- Janela de consolidação: 8 horas depois do fim do último jogo da rodada (decisão do Gabriel, 10/12/2026).
+update public.seasons set consolidation_delay = interval '8 hours' where year = 2027;
+
+-- Ajustes por rodada feitos pelo admin (o calendário muda): nulos = usar o padrão da temporada.
+alter table public.rounds
+  -- Fechamento do mercado fixado à mão (em vez de N minutos antes do 1º jogo).
+  add column market_closes_at_override timestamptz,
+  -- Horário de consolidação fixado à mão (em vez de fim do último jogo + seasons.consolidation_delay).
+  add column consolidate_at_override timestamptz;
 
 -- Fecha os mercados vencidos. Também roda no tick, mas a trava das escalações já usa o horário.
 create or replace function private.close_due_markets()
@@ -60,7 +71,8 @@ begin
     raise exception 'Rodada % sem jogo agendado: mercado não abre.', p_round_id using errcode = 'P0001';
   end if;
 
-  v_closes := v_first_kickoff - make_interval(mins => v_minutes);
+  select coalesce(r.market_closes_at_override, v_first_kickoff - make_interval(mins => v_minutes)) into v_closes
+  from public.rounds r where r.id = p_round_id;
   if v_closes <= now() then
     raise exception 'O mercado da rodada % fecharia no passado (%).', p_round_id, v_closes using errcode = 'P0001';
   end if;
@@ -77,6 +89,27 @@ end;
 $$;
 revoke all on function public.open_round_market(bigint) from public, anon, authenticated;
 grant execute on function public.open_round_market(bigint) to service_role;
+
+-- Quando a rodada consolida: o horário fixado pelo admin ou fim do último jogo + janela da temporada.
+-- Fim do jogo = primeiro apito final visto (finished_at); sem ele, início + 2 h. Nulo = ainda não dá para saber.
+create or replace function private.round_consolidate_at(p_round_id bigint)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    r.consolidate_at_override,
+    (
+      select max(coalesce(m.finished_at, m.kickoff_at + interval '2 hours'))
+      from public.matches m
+      where m.round_id = r.id and m.status not in ('postponed', 'cancelled')
+    ) + s.consolidation_delay
+  )
+  from public.rounds r join public.seasons s on s.id = r.season_id
+  where r.id = p_round_id;
+$$;
 
 -- O que a Edge Function score-round precisa rodar agora. Só a temporada corrente.
 create or replace function private.due_scoring_jobs()
@@ -112,19 +145,14 @@ as $$
   select 'consolidate', r.id
   from season s
   join public.rounds r on r.season_id = s.id
-  where s.consolidation_delay is not null
-    and r.status = 'market_closed'
+  where r.status = 'market_closed'
     and exists (select 1 from public.matches m where m.round_id = r.id)
     and not exists (
       select 1 from public.matches m
       where m.round_id = r.id and m.status in ('scheduled', 'live')
     )
     and exists (select 1 from public.matches m where m.round_id = r.id and m.stats_status = 'partial')
-    and coalesce((
-      select max(coalesce(m.finished_at, m.kickoff_at + interval '2 hours'))
-      from public.matches m
-      where m.round_id = r.id and m.status = 'finished'
-    ), '-infinity'::timestamptz) + s.consolidation_delay <= now();
+    and private.round_consolidate_at(r.id) <= now();
 $$;
 
 -- O tick: chamado pelo pg_cron. Lê a URL do projeto e a service role do Vault (supabase/setup/cron.sql).
@@ -162,4 +190,4 @@ begin
 end;
 $$;
 
-revoke all on function private.close_due_markets(), private.due_scoring_jobs(), private.scoring_tick() from public, anon, authenticated;
+revoke all on function private.close_due_markets(), private.due_scoring_jobs(), private.scoring_tick(), private.round_consolidate_at(bigint) from public, anon, authenticated;

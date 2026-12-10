@@ -172,6 +172,7 @@ select pg_temp.check((select market_close_minutes_before = 30 from public.season
 select pg_temp.check((select points = 0.6 from public.scoring_rules where code = 'IN'), 'IN calibrado em 0,6');
 select pg_temp.check((select points = 1.3 from public.scoring_rules where code = 'DE'), 'DE calibrado em 1,3');
 select pg_temp.check((select (valuation_config->'valuation'->>'pointsPerCoin')::numeric = 0.65 from public.seasons where year = 2027), 'valorização de 2027 configurada');
+select pg_temp.check((select consolidation_delay = interval '8 hours' from public.seasons where year = 2027), 'consolidação de 2027: 8 h depois do último jogo');
 
 -- Rotinas automáticas (migração 20261210250000)
 insert into public.clubs (name, short_name, code) values ('Clube B', 'B', 'BBB');
@@ -208,3 +209,36 @@ update public.matches set status = 'scheduled', stats_status = 'partial', kickof
 select pg_temp.check((select array_agg(job) = '{replay_tick}' from private.due_scoring_jobs()), 'replay avança jogos que já começaram');
 select pg_temp.expect_error($$select public.open_round_market(1)$$, '22222222-2222-2222-2222-222222222222', 'permission denied');
 select pg_temp.expect_error($$select * from private.due_scoring_jobs()$$, '22222222-2222-2222-2222-222222222222', 'permission denied');
+
+-- Admin ajusta o calendário por rodada (migração 20261210260000)
+update public.seasons set data_source = 'sportmonks' where id = 1;
+update public.matches set status = 'finished', stats_status = 'partial', finished_at = now() - interval '1 hour'
+  where round_id = (select id from public.rounds where season_id = 1 and number = 3);
+select pg_temp.check((select array_agg(job) = '{consolidate}' from private.due_scoring_jobs()), 'consolida pelo padrão da temporada');
+select pg_temp.expect_error($$select * from public.admin_list_rounds()$$, '22222222-2222-2222-2222-222222222222', 'Só administradores');
+select pg_temp.expect_error($$select public.admin_set_round_schedule(4, now() + interval '3 hours')$$, '22222222-2222-2222-2222-222222222222', 'Só administradores');
+select pg_temp.expect_error($$insert into public.app_admins (user_id) values ('22222222-2222-2222-2222-222222222222')$$, '22222222-2222-2222-2222-222222222222', 'permission denied');
+insert into public.app_admins (user_id) values ('33333333-3333-3333-3333-333333333333');
+begin;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select pg_temp.check(public.am_i_admin(), 'admin reconhecido');
+select pg_temp.check((select count(*) = 4 from public.admin_list_rounds()), 'admin vê as rodadas da temporada corrente');
+select public.admin_set_round_schedule((select id from public.rounds where season_id = 1 and number = 3), p_consolidate_at => now() + interval '1 hour');
+select public.admin_set_round_schedule((select id from public.rounds where season_id = 1 and number = 4), p_market_closes_at => date_trunc('minute', now()) + interval '3 hours');
+commit;
+reset role;
+select pg_temp.check(not exists (select 1 from private.due_scoring_jobs()), 'consolidação adiada pelo admin');
+select pg_temp.expect_error($$select public.admin_set_round_schedule((select id from public.rounds where season_id = 1 and number = 3), now() + interval '1 day')$$,
+  '33333333-3333-3333-3333-333333333333', 'já fechou');
+begin;
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select public.admin_set_round_schedule((select id from public.rounds where season_id = 1 and number = 3), p_clear_consolidate_override => true);
+commit;
+reset role;
+select pg_temp.check((select array_agg(job) = '{consolidate}' from private.due_scoring_jobs()), 'sem o ajuste, volta ao padrão');
+insert into public.matches (season_id, round_id, home_club_id, away_club_id, kickoff_at, status)
+  select 1, r.id, 1, (select id from public.clubs where code = 'BBB'), now() + interval '5 hours', 'scheduled'
+  from public.rounds r where r.season_id = 1 and r.number = 4;
+select pg_temp.check(
+  public.open_round_market((select id from public.rounds where season_id = 1 and number = 4)) = date_trunc('minute', now()) + interval '3 hours',
+  'mercado abre com o fechamento ajustado pelo admin');

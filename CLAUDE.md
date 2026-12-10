@@ -60,7 +60,7 @@ Sportmonks ──(polling)──> Importador (Edge Function/worker) ──> Post
 
 - **Só o servidor fala com a Sportmonks.** A chave da API nunca vai para o app nem para o repositório (usar secrets do Supabase).
 - **Polling:** a Sportmonks não manda os dados; nós buscamos. Durante os jogos, consultar `livescores/inplay` com `lineups.details` a cada 30–60 s. Fora dos jogos, sincronizar calendário, elencos e preços em intervalos longos.
-- **Parcial × final:** a pontuação ao vivo é **parcial** e pode mudar. Depois do apito, aguardar a consolidação do fornecedor (janela configurável, padrão de algumas horas), recalcular e marcar como **final**. Só a final entra em ranking oficial e valorização.
+- **Parcial × final:** a pontuação ao vivo é **parcial** e pode mudar. Depois do apito, aguardar a consolidação do fornecedor, recalcular e marcar como **final**. Só a final entra em ranking oficial e valorização. A rodada consolida **8 horas depois do fim do último jogo** (`seasons.consolidation_delay`, decidido em 10/12/2026); um admin pode fixar outro horário por rodada (`rounds.consolidate_at_override`), porque o calendário muda.
 - **Importador idempotente:** reprocessar o mesmo jogo nunca duplica scouts. Guardar o payload bruto de cada jogo para auditoria e reprocessamento.
 - **Pico de acesso:** todo mundo escala perto do fechamento do mercado. O fechamento usa horário do servidor. Escalações salvas depois do fechamento são rejeitadas no banco, não só na tela. Leituras pesadas, como ranking, ficam em tabelas/visões pré-calculadas.
 
@@ -127,7 +127,7 @@ Os valores dos scouts novos são iniciais. Antes do lançamento, rodar a **tempo
 
 - Moeda virtual: **Ginga**, símbolo **G$** (plural "gingas"; ex.: "G$ 18,40"). Nunca "cartoletas". Saldo inicial: **G$ 125** (`seasons.initial_balance`; era G$ 100 e subiu para compensar o banco pago, decidido em 10/12/2026 com a simulação de 2026: time mediano G$ 70,57 + banco barato ~G$ 23).
 - **Patrimônio:** `teams.balance` é o patrimônio do time. A escalação inteira (11 titulares, técnico e 5 reservas) custa no máximo o patrimônio. Depois de cada rodada consolidada, o patrimônio soma a variação de preço de todos os escalados (preço da rodada seguinte − preço de compra), como o cartoleiro conhece (decidido em 10/12/2026).
-- O mercado **fecha 30 minutos antes do primeiro jogo da rodada** (`seasons.market_close_minutes_before`, decidido em 10/12/2026) e **abre** depois da consolidação da rodada anterior.
+- O mercado **fecha 30 minutos antes do primeiro jogo da rodada** (`seasons.market_close_minutes_before`, decidido em 10/12/2026) e **abre** depois da consolidação da rodada anterior. Um admin pode ajustar o fechamento de uma rodada que ainda não fechou (`rounds.market_closes_at_override`, pela tela de admin).
 - **Valorização:** fórmula própria e configurável, com o mesmo comportamento que o cartoleiro conhece (pedido do Gabriel em 10/12/2026): cada jogador tem um **mínimo para valorizar** (ligado ao preço e às últimas pontuações) e a variação é proporcional a (pontos − mínimo). Começo de temporada mexe menos. Preços iniciais = média de 2026 do jogador convertida em preço. **Aprovado em 10/12/2026**, parâmetros em `seasons.valuation_config`: mínimo para valorizar = 50% × preço × 0,65 + 50% × média das últimas 5 rodadas jogadas; variação = 0,30 × (pontos − mínimo), com fator 0,5/0,6/0,7/0,8/0,9 nas rodadas 1 a 5; sem teto por rodada; preço mínimo G$ 1; preço inicial = média de 2026 ÷ 0,65, entre G$ 2 e G$ 25 (menos de 5 jogos: G$ 3).
 - Jogador sem jogo na rodada mantém o preço.
 
