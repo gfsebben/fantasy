@@ -15,6 +15,14 @@ describe('mapPosition', () => {
     expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, 'Right Back')).toBe('LAT');
   });
 
+  it('aceita o detailed_position_id numérico como vem no cadastro do jogador', () => {
+    expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, 148)).toBe('ZAG');
+    expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, 154)).toBe('LAT');
+    expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, 155)).toBe('LAT');
+    // Defensor marcado como volante: não dá para decidir sozinho.
+    expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, 149)).toBeNull();
+  });
+
   it('defensor sem detailed_position fica para o admin', () => {
     expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, null)).toBeNull();
     expect(mapPosition(SPORTMONKS_POSITION_IDS.DEFENDER, '')).toBeNull();
