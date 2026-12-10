@@ -14,7 +14,19 @@ import { mapMatchStatus } from '../sportmonks/transform.ts';
 import type { SmFixture } from '../sportmonks/types.ts';
 import { ingestFixture, type IngestResult } from './ingest.ts';
 import { updatePrices, type PriceUpdateSummary } from './prices.ts';
+import { replayFrame, storedFixture } from './replay.ts';
 import { loadRound, scoreRound, type RoundScoreSummary } from './round.ts';
+
+/** De onde vem o payload de um jogo: a API da Sportmonks ou o replay gravado. */
+export type FixtureSource = (fixtureId: number) => Promise<SmFixture>;
+
+export function sportmonksSource(api: SportmonksClient): FixtureSource {
+  return (id) => fetchFixture(api, id);
+}
+
+export function replaySource(db: ScoringDb): FixtureSource {
+  return (id) => storedFixture(db, id);
+}
 
 export type Sha256 = (text: string) => Promise<string>;
 
@@ -69,13 +81,39 @@ export interface ConsolidateSummary {
   round: RoundScoreSummary;
   prices: PriceUpdateSummary | null;
   consolidated: boolean;
+  /** Mercado da rodada seguinte: quando fecha, ou por que não abriu (ex.: rodada sem jogo marcado). */
+  next_market: { round_id: number; closes_at?: unknown; error?: string } | null;
+}
+
+/**
+ * Replay: avança cada jogo da temporada corrente que já "começou", conforme o relógio.
+ * Duração de cada jogo em minutos reais: seasons.replay_config.matchMinutes (padrão 15).
+ */
+export async function runReplayTick(db: ScoringDb, now: Date = new Date()): Promise<LiveSummary> {
+  const season = (await db.selectEq('seasons', 'is_current', 'true', 'id,data_source,replay_config', 'id'))[0];
+  if (!season || season.data_source !== 'replay') return { fixtures: [], rounds: [] };
+  const matchMinutes = Number((season.replay_config as { matchMinutes?: number } | null)?.matchMinutes ?? 15);
+  const matches = (await db.selectEq('matches', 'season_id', num(season.id), 'id,sportmonks_fixture_id,status,kickoff_at', 'id')).filter(
+    (m) => (m.status === 'scheduled' || m.status === 'live') && m.kickoff_at != null && new Date(String(m.kickoff_at)) <= now,
+  );
+  const results: IngestResult[] = [];
+  for (const m of matches) {
+    const progress = (now.getTime() - new Date(String(m.kickoff_at)).getTime()) / (matchMinutes * 60_000);
+    const fixture = replayFrame(await storedFixture(db, num(m.sportmonks_fixture_id)), progress);
+    // O payload completo já está guardado: não grava um bruto por quadro.
+    results.push(await ingestFixture(db, fixture, { final: false }));
+  }
+  const roundIds = [...new Set(results.flatMap((r) => ('round_id' in r && r.round_id != null ? [r.round_id] : [])))];
+  const rounds: RoundScoreSummary[] = [];
+  for (const id of roundIds) rounds.push(await scoreRound(db, id));
+  return { fixtures: results, rounds };
 }
 
 /**
  * Consolida a rodada: grava como final cada jogo encerrado que ainda é parcial.
  * A espera pela consolidação do fornecedor (seasons.consolidation_delay) fica com quem agenda a chamada.
  */
-export async function runConsolidate(db: ScoringDb, api: SportmonksClient, sha256: Sha256, roundId: number): Promise<ConsolidateSummary> {
+export async function runConsolidate(db: ScoringDb, source: FixtureSource, sha256: Sha256, roundId: number): Promise<ConsolidateSummary> {
   const round = await loadRound(db, roundId);
   const pendingIds = round.matches.filter((m) => m.status !== 'postponed' && m.status !== 'cancelled' && !m.final).map((m) => m.id);
   const fixtureIds = pendingIds.length
@@ -84,19 +122,28 @@ export async function runConsolidate(db: ScoringDb, api: SportmonksClient, sha25
 
   const fixtures: IngestResult[] = [];
   for (const id of fixtureIds) {
-    const fixture = await fetchFixture(api, id);
+    const fixture = await source(id);
     // Só consolida jogo que o fornecedor dá como encerrado (ou adiado/cancelado); o resto fica parcial.
     fixtures.push(await ingestAndStore(db, sha256, fixture, isClosedState(fixture.state_id)));
   }
 
   const scored = await scoreRound(db, roundId);
   let prices: PriceUpdateSummary | null = null;
+  let nextMarket: { round_id: number; closes_at?: unknown; error?: string } | null = null;
   if (scored.status === 'final') {
     prices = await updatePrices(db, roundId);
     const r = (await db.selectIn('rounds', 'id', [roundId], 'season_id,number'))[0]!;
     await db.upsert('rounds', [{ season_id: r.season_id, number: r.number, status: 'consolidated' }], 'season_id,number');
+    // Seção 7: o mercado da rodada seguinte abre depois da consolidação.
+    if (prices.next_round_id !== null) {
+      try {
+        nextMarket = { round_id: prices.next_round_id, closes_at: await db.rpc('open_round_market', { p_round_id: prices.next_round_id }) };
+      } catch (error) {
+        nextMarket = { round_id: prices.next_round_id, error: String(error instanceof Error ? error.message : error) };
+      }
+    }
   }
-  return { fixtures, round: scored, prices, consolidated: scored.status === 'final' };
+  return { fixtures, round: scored, prices, consolidated: scored.status === 'final', next_market: nextMarket };
 }
 
 /** Encerrado, adiado ou cancelado: o jogo não muda mais dentro da rodada. */

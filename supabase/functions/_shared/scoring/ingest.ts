@@ -32,7 +32,7 @@ const num = (v: unknown): number => Number(v);
 export async function ingestFixture(db: ScoringDb, fixture: SmFixture, opts: IngestOptions): Promise<IngestResult> {
   const parsed = parseFixture(fixture);
   const match = (
-    await db.selectIn('matches', 'sportmonks_fixture_id', [parsed.fixtureId], 'id,season_id,round_id,home_club_id,away_club_id,stats_status')
+    await db.selectIn('matches', 'sportmonks_fixture_id', [parsed.fixtureId], 'id,season_id,round_id,home_club_id,away_club_id,stats_status,finished_at')
   )[0];
   if (!match) return { fixture_id: parsed.fixtureId, skipped: 'unknown_match' };
   if (match.stats_status === 'final' && !opts.final) return { fixture_id: parsed.fixtureId, skipped: 'already_final' };
@@ -110,6 +110,8 @@ export async function ingestFixture(db: ScoringDb, fixture: SmFixture, opts: Ing
         home_score: hasScore ? parsed.home.goals : null,
         away_score: hasScore ? parsed.away.goals : null,
         stats_status: scoreStatus,
+        // Primeiro apito final visto: base da janela de consolidação. Nunca é sobrescrito.
+        finished_at: status === 'finished' ? (match.finished_at ?? new Date().toISOString()) : null,
         consolidated_at: opts.final ? new Date().toISOString() : null,
       },
     ],

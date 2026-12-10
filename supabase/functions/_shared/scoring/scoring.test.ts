@@ -7,7 +7,8 @@ import type { Row } from '../sportmonks/importer';
 import { MemoryDb } from '../sportmonks/memory-db';
 import type { SmFixture } from '../sportmonks/types';
 import { ingestFixture } from './ingest';
-import { runConsolidate, runLive } from './jobs';
+import { replaySource, runConsolidate, runLive, runReplayTick, sportmonksSource } from './jobs';
+import { REPLAY_ENTITY, replayFrame } from './replay';
 import { seedInitialPrices, updatePrices } from './prices';
 import { scoreRound } from './round';
 
@@ -198,7 +199,7 @@ describe('scoreRound', () => {
       // C5 não entrou em campo; o reserva C14 entrou e fez 2 desarmes.
       1002: fixture(1002, 300, 400, STATE.FT, [0, 1], { 305: {}, 314: { MINUTES: 45, TACKLES: 2 } }),
     });
-    const result = await runConsolidate(ctx.db, api, sha, ctx.r1);
+    const result = await runConsolidate(ctx.db, sportmonksSource(api), sha, ctx.r1);
     expect(result.consolidated).toBe(true);
     expect(teamScore(ctx.db).status).toBe('final');
 
@@ -218,7 +219,9 @@ describe('scoreRound', () => {
     expect(ctx.db.rpcCalls).toEqual([
       { fn: 'refresh_season_ranking', args: { p_season_id: ctx.s2027 } },
       { fn: 'apply_team_balances', args: { p_season_id: ctx.s2027 } },
+      { fn: 'open_round_market', args: { p_round_id: ctx.r2 } },
     ]);
+    expect(result.next_market).toMatchObject({ round_id: ctx.r2 });
     expect(ctx.db.rows('rounds').find((r) => r.id === ctx.r1)!.status).toBe('consolidated');
     expect(ctx.db.rows('raw_payloads').filter((r) => r.entity === 'fixture')).toHaveLength(2);
   });
@@ -230,7 +233,7 @@ describe('scoreRound', () => {
       1001: fixture(1001, 100, 200, STATE.FT, [0, 0]),
       1002: fixture(1002, 300, 400, STATE.POSTPONED, [0, 0]),
     });
-    const result = await runConsolidate(ctx.db, api, sha, ctx.r1);
+    const result = await runConsolidate(ctx.db, sportmonksSource(api), sha, ctx.r1);
     expect(result.consolidated).toBe(true);
     const e = entries(ctx.db);
     for (const sm of [305, 306, 307]) expect(e.find((x) => x.player_id === ctx.id(sm))).toMatchObject({ role: 'starter', points: 0 });
@@ -241,7 +244,7 @@ describe('scoreRound', () => {
   it('consolidação com um jogo ainda em andamento fica parcial e não mexe em preço', async () => {
     const ctx = await setup();
     const api = fakeApi({ 1001: fixture(1001, 100, 200, STATE.FT, [0, 0]), 1002: fixture(1002, 300, 400, STATE.LIVE, [0, 0]) });
-    const result = await runConsolidate(ctx.db, api, sha, ctx.r1);
+    const result = await runConsolidate(ctx.db, sportmonksSource(api), sha, ctx.r1);
     expect(result).toMatchObject({ consolidated: false, prices: null });
     expect(ctx.db.rows('matches').find((m) => m.sportmonks_fixture_id === 1002)!.stats_status).toBe('partial');
     await expect(updatePrices(ctx.db, ctx.r1)).rejects.toThrow(/consolidada/);
@@ -271,7 +274,7 @@ describe('preços', () => {
       1001: fixture(1001, 100, 200, STATE.FT, [0, 0], { 109: { MINUTES: 90, GOALS: 2 } }),
       1002: fixture(1002, 300, 400, STATE.FT, [0, 0]),
     });
-    const result = await runConsolidate(ctx.db, api, sha, ctx.r1);
+    const result = await runConsolidate(ctx.db, sportmonksSource(api), sha, ctx.r1);
     expect(result.prices).toMatchObject({ next_round_id: ctx.r2, players: market.length });
     const price = (sm: number) => ctx.db.rows('player_prices').find((p) => p.player_id === ctx.id(sm) && p.round_id === ctx.r2)!;
     // A9: 16 pontos, mínimo 6,5 (10 × 0,65), rodada 1 (fator 0,5): +0,5 × 0,3 × 9,5 = +1,43 (arredondado em centavos).
@@ -292,7 +295,7 @@ describe('preços', () => {
     expect(picked).toHaveLength(17);
     expect(teamScore(ctx.db).patrimony_variation).toBe(expected);
     expect(expected).not.toBe(0);
-    expect(ctx.db.rpcCalls.map((c) => c.fn)).toEqual(['refresh_season_ranking', 'apply_team_balances']);
+    expect(ctx.db.rpcCalls.map((c) => c.fn)).toEqual(['refresh_season_ranking', 'apply_team_balances', 'open_round_market']);
   });
 
   it('preço inicial pela temporada anterior, com a tabela da temporada nova', async () => {
@@ -316,5 +319,53 @@ describe('preços', () => {
 
     await addLineup(ctx);
     await expect(seedInitialPrices(ctx.db, { roundId: ctx.r1, sourceSeasonId: ctx.s2026 })).rejects.toThrow(/escalações/);
+  });
+});
+
+describe('replay (ambiente de testes)', () => {
+  const full = () => fixture(1001, 100, 200, STATE.FT, [2, 0], { 109: { MINUTES: 90, GOALS: 2, TACKLES: 4 }, 115: { MINUTES: 30, GOALS: 1 } });
+  const stat = (f: SmFixture, sm: number, typeId: number) =>
+    Number(f.lineups!.find((l) => l.player_id === sm)!.details!.find((d) => d.type_id === typeId)?.data?.value ?? 0);
+
+  it('quadro do meio do jogo: titular com metade, reserva que entra aos 60 ainda fora, placar parcial', () => {
+    const half = replayFrame(full(), 0.5);
+    expect(half.state_id).toBe(STATE.LIVE);
+    expect(stat(half, 109, 119)).toBe(45);
+    expect(stat(half, 109, 78)).toBe(2);
+    expect(stat(half, 109, 52)).toBe(1);
+    expect(half.lineups!.find((l) => l.player_id === 115)!.details).toEqual([]);
+    expect(half.scores!.find((s) => s.participant_id === 100)!.score!.goals).toBe(1);
+  });
+
+  it('no fim, o payload completo; antes de começar, sem estatística', () => {
+    expect(replayFrame(full(), 1.2)).toEqual(full());
+    const start = replayFrame(full(), 0);
+    expect(start.state_id).toBe(STATE.NS);
+    expect(start.lineups!.every((l) => (l.details ?? []).length === 0)).toBe(true);
+  });
+
+  it('runReplayTick avança os jogos que já começaram e a consolidação usa o payload gravado', async () => {
+    const ctx = await setup();
+    const season = ctx.db.rows('seasons').find((s) => s.id === ctx.s2027)!;
+    Object.assign(season, { is_current: true, data_source: 'replay', replay_config: { matchMinutes: 10 } });
+    const kickoff = new Date('2027-01-27T19:00:00Z');
+    for (const m of ctx.db.rows('matches')) m.kickoff_at = kickoff.toISOString();
+    await ctx.db.upsert('raw_payloads', [
+      { source: 'sportmonks', entity: REPLAY_ENTITY, external_id: 1001, payload: { data: full() }, payload_sha256: 'a' },
+      { source: 'sportmonks', entity: REPLAY_ENTITY, external_id: 1002, payload: { data: fixture(1002, 300, 400, STATE.FT, [0, 0]) }, payload_sha256: 'b' },
+    ], 'source,entity,external_id,payload_sha256');
+
+    await runReplayTick(ctx.db, new Date(kickoff.getTime() + 5 * 60_000)); // metade dos 10 minutos
+    expect(ctx.db.rows('matches').find((m) => m.sportmonks_fixture_id === 1001)).toMatchObject({ status: 'live', home_score: 1 });
+    expect(ctx.db.rows('team_round_scores')).toHaveLength(0); // sem escalação no cenário
+    expect(ctx.db.rows('player_round_scores').find((r) => r.player_id === ctx.id(109))).toMatchObject({ status: 'partial', played: true });
+
+    await runReplayTick(ctx.db, new Date(kickoff.getTime() + 11 * 60_000));
+    expect(ctx.db.rows('matches').find((m) => m.sportmonks_fixture_id === 1001)).toMatchObject({ status: 'finished', home_score: 2, stats_status: 'partial' });
+    expect(ctx.db.rows('matches').find((m) => m.sportmonks_fixture_id === 1001)!.finished_at).toBeTruthy();
+
+    const result = await runConsolidate(ctx.db, replaySource(ctx.db), sha, ctx.r1);
+    expect(result.consolidated).toBe(true);
+    expect(ctx.db.rows('match_player_stats').every((r) => r.status === 'final')).toBe(true);
   });
 });

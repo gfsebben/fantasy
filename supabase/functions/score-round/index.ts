@@ -1,7 +1,8 @@
 // Pontuação: parciais ao vivo, consolidação, preços (CLAUDE.md, seções 3, 5 e 7).
 //
 // POST (só service role; o pg_cron chama com ela):
-//   { "job": "live" }                                   a cada 30–60 s durante os jogos
+//   { "job": "live" }                                   a cada minuto durante os jogos (pg_cron)
+//   { "job": "replay_tick" }                            ambiente de testes: avança os jogos reproduzidos
 //   { "job": "consolidate", "round_id": 1 }             depois da janela de consolidação
 //   { "job": "score", "round_id": 1 }                   repontua sem buscar nada na Sportmonks
 //   { "job": "fixture", "fixture_id": 123, "final": false }   reprocessa um jogo
@@ -13,13 +14,21 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { SportmonksClient, SportmonksError } from '../_shared/sportmonks/client.ts';
 import { supabaseImportDb } from '../_shared/sportmonks/supabase-db.ts';
-import { runConsolidate, runFixture, runLive } from '../_shared/scoring/jobs.ts';
+import { replaySource, runConsolidate, runFixture, runLive, runReplayTick, sportmonksSource } from '../_shared/scoring/jobs.ts';
 import { seedInitialPrices } from '../_shared/scoring/prices.ts';
 import { scoreRound } from '../_shared/scoring/round.ts';
 
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function isReplayRound(db: ReturnType<typeof supabaseImportDb>, roundId: unknown): Promise<boolean> {
+  if (!Number.isInteger(roundId)) return false;
+  const round = (await db.selectIn('rounds', 'id', [roundId as number], 'season_id'))[0];
+  if (!round) return false;
+  const season = (await db.selectIn('seasons', 'id', [Number(round.season_id)], 'data_source'))[0];
+  return season?.data_source === 'replay';
 }
 
 type Body = { job?: string; round_id?: number; fixture_id?: number; final?: boolean; source_season_id?: number };
@@ -33,7 +42,9 @@ Deno.serve(async (request) => {
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } });
   const db = supabaseImportDb(supabase);
 
-  const needsApi = body.job === 'live' || body.job === 'consolidate' || body.job === 'fixture';
+  // Temporada de replay (testes) não fala com a Sportmonks.
+  const replay = body.job === 'replay_tick' || (body.job === 'consolidate' && (await isReplayRound(db, body.round_id)));
+  const needsApi = !replay && (body.job === 'live' || body.job === 'consolidate' || body.job === 'fixture');
   const token = Deno.env.get('SPORTMONKS_API_TOKEN');
   if (needsApi && !token) return Response.json({ error: 'SPORTMONKS_API_TOKEN não configurado.' }, { status: 503 });
   const api = new SportmonksClient(token ?? '');
@@ -43,9 +54,11 @@ Deno.serve(async (request) => {
     switch (body.job) {
       case 'live':
         return Response.json(await runLive(db, api, sha256));
+      case 'replay_tick':
+        return Response.json(await runReplayTick(db));
       case 'consolidate':
         if (!int(body.round_id)) break;
-        return Response.json(await runConsolidate(db, api, sha256, body.round_id!));
+        return Response.json(await runConsolidate(db, replay ? replaySource(db) : sportmonksSource(api), sha256, body.round_id!));
       case 'score':
         if (!int(body.round_id)) break;
         return Response.json(await scoreRound(db, body.round_id!));

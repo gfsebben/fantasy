@@ -172,3 +172,39 @@ select pg_temp.check((select market_close_minutes_before = 30 from public.season
 select pg_temp.check((select points = 0.6 from public.scoring_rules where code = 'IN'), 'IN calibrado em 0,6');
 select pg_temp.check((select points = 1.3 from public.scoring_rules where code = 'DE'), 'DE calibrado em 1,3');
 select pg_temp.check((select (valuation_config->'valuation'->>'pointsPerCoin')::numeric = 0.65 from public.seasons where year = 2027), 'valorização de 2027 configurada');
+
+-- Rotinas automáticas (migração 20261210250000)
+insert into public.clubs (name, short_name, code) values ('Clube B', 'B', 'BBB');
+update public.seasons set is_current = true, consolidation_delay = interval '10 minutes' where id = 1;
+insert into public.rounds (season_id, number) values (1, 3), (1, 4);
+insert into public.matches (season_id, round_id, home_club_id, away_club_id, kickoff_at, status)
+  select 1, r.id, 1, (select id from public.clubs where code = 'BBB'), now() + interval '2 hours', 'scheduled'
+  from public.rounds r where r.season_id = 1 and r.number = 3;
+select pg_temp.check(
+  public.open_round_market((select id from public.rounds where season_id = 1 and number = 3))
+    between now() + interval '89 minutes' and now() + interval '91 minutes',
+  'mercado abre e fecha 30 min antes do 1º jogo');
+select pg_temp.check((select status = 'market_open' from public.rounds where season_id = 1 and number = 3), 'rodada com mercado aberto');
+do $$ begin
+  perform public.open_round_market((select id from public.rounds where season_id = 1 and number = 4));
+  raise exception 'devia falhar';
+exception when others then
+  if sqlerrm not like '%sem jogo agendado%' then raise; end if;
+end $$;
+select pg_temp.check(not exists (select 1 from private.due_scoring_jobs()), 'nada a rodar com jogo daqui a 2 h');
+update public.matches set kickoff_at = now() + interval '2 minutes' where round_id = (select id from public.rounds where season_id = 1 and number = 3);
+select pg_temp.check((select array_agg(job) = '{live}' from private.due_scoring_jobs()), 'parciais ao vivo quando o jogo vai começar');
+update public.rounds set market_closes_at = now() - interval '1 second', market_opens_at = now() - interval '1 day' where season_id = 1 and number = 3;
+select pg_temp.check(private.close_due_markets() >= 1, 'fechamento de mercados vencidos');
+select pg_temp.check((select status = 'market_closed' from public.rounds where season_id = 1 and number = 3), 'mercado vencido fecha sozinho');
+update public.matches set status = 'finished', finished_at = now() - interval '5 minutes' where round_id = (select id from public.rounds where season_id = 1 and number = 3);
+select pg_temp.check(not exists (select 1 from private.due_scoring_jobs()), 'consolidação espera a janela');
+update public.matches set finished_at = now() - interval '11 minutes' where round_id = (select id from public.rounds where season_id = 1 and number = 3);
+select pg_temp.check((select array_agg(job) = '{consolidate}' and bool_and(round_id = (select id from public.rounds where season_id = 1 and number = 3)) from private.due_scoring_jobs()), 'consolida depois da janela');
+update public.matches set stats_status = 'final' where round_id = (select id from public.rounds where season_id = 1 and number = 3);
+select pg_temp.check(not exists (select 1 from private.due_scoring_jobs()), 'rodada já consolidada não roda de novo');
+update public.seasons set data_source = 'replay' where id = 1;
+update public.matches set status = 'scheduled', stats_status = 'partial', kickoff_at = now() - interval '1 minute' where round_id = (select id from public.rounds where season_id = 1 and number = 3);
+select pg_temp.check((select array_agg(job) = '{replay_tick}' from private.due_scoring_jobs()), 'replay avança jogos que já começaram');
+select pg_temp.expect_error($$select public.open_round_market(1)$$, '22222222-2222-2222-2222-222222222222', 'permission denied');
+select pg_temp.expect_error($$select * from private.due_scoring_jobs()$$, '22222222-2222-2222-2222-222222222222', 'permission denied');
