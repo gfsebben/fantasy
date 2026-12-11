@@ -257,6 +257,9 @@ const styles = StyleSheet.create({
   lineNote: { ...typography.caption, color: colors.textMuted },
   backdrop: { flex: 1, backgroundColor: 'rgba(16,32,26,0.45)' },
   sheet: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.lg,
     borderTopRightRadius: radii.lg,
