@@ -127,7 +127,8 @@ async function patchAuthConfig(ref: string, token: string, webUrl: string) {
   const subject = 'Seu código para entrar no Golaço FG';
   const base = {
     site_url: webUrl,
-    uri_allow_list: [`${webUrl}/**`, 'golacofg://**', 'exp://**'].join(','),
+    // Também os endereços de cada publicação (https://<sub>--<id>.expo.app), para testar antes do cache do CDN virar.
+    uri_allow_list: [`${webUrl}/**`, webUrl.replace('.expo.app', '--*.expo.app/**'), 'golacofg://**', 'exp://**'].join(','),
     mailer_otp_length: 6,
     mailer_otp_exp: 3600,
   };
