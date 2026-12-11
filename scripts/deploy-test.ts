@@ -4,7 +4,8 @@
 //   npm run deploy:test                         (tudo)
 //   npm run deploy:test -- --replay-data <pasta 648_26763>   (também monta a temporada de testes)
 //   npm run deploy:test -- --only web           (só a versão web; ou --only supabase)
-//   npm run deploy:test -- --admin voce@exemplo.com          (dá acesso à tela de posições)
+//   npm run deploy:test -- --admin voce@exemplo.com          (dá acesso às telas de admin)
+//   npm run deploy:test -- --only supabase --test-user fulano (conta com senha TEST_USER_PASSWORD, já admin)
 //
 // Só precisa de duas chaves do Supabase, num arquivo .env.deploy (fora do git) ou no ambiente:
 //   SUPABASE_ACCESS_TOKEN  token pessoal (supabase.com > Account > Access Tokens)
@@ -24,7 +25,13 @@ const ROOT = process.cwd();
 if (!existsSync(join(ROOT, 'supabase/config.jsonc'))) throw new Error('Rode na raiz do projeto: npm run deploy:test');
 const isWindows = process.platform === 'win32';
 
-type Args = { only: 'all' | 'supabase' | 'web'; replayData?: string; replayArgs: string[]; admin?: string };
+type Args = {
+  only: 'all' | 'supabase' | 'web';
+  replayData?: string;
+  replayArgs: string[];
+  admin?: string;
+  testUser?: string;
+};
 
 function parseArgs(argv: string[]): Args {
   const args: Args = { only: 'all', replayArgs: [] };
@@ -43,6 +50,7 @@ function parseArgs(argv: string[]): Args {
     else if (flag === '--replay-start') args.replayArgs.push('--start', value());
     else if (flag === '--replay-reset') args.replayArgs.push('--reset');
     else if (flag === '--admin') args.admin = value();
+    else if (flag === '--test-user') args.testUser = value();
     else throw new Error(`Opção desconhecida: ${flag}`);
   }
   return args;
@@ -171,6 +179,41 @@ function hasNpmScript(name: string): boolean {
   return Boolean(pkg.scripts?.[name]);
 }
 
+/**
+ * Conta de teste com usuário e senha (login "Entrar com senha", só no ambiente de testes).
+ * Usuário sem "@" vira <usuario>@teste.golacofg, como no app. A senha vem de TEST_USER_PASSWORD.
+ */
+async function upsertTestUser(projectUrl: string, serviceRoleKey: string, user: string): Promise<string> {
+  const password = required('TEST_USER_PASSWORD');
+  const login = user.trim().toLowerCase();
+  const email = login.includes('@') ? login : `${login}@teste.golacofg`;
+  const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' };
+  const body = { email, password, email_confirm: true, user_metadata: { name: login.split('@')[0] } };
+
+  const created = await fetch(`${projectUrl}/auth/v1/admin/users`, { method: 'POST', headers, body: JSON.stringify(body) });
+  if (created.ok) return email;
+  const text = await created.text();
+  if (!/already|exists|registered/i.test(text)) throw new Error(`Não consegui criar ${email} (${created.status}): ${text}`);
+
+  // Já existe: troca a senha.
+  for (let page = 1; page <= 20; page++) {
+    const list = await fetch(`${projectUrl}/auth/v1/admin/users?page=${page}&per_page=200`, { headers });
+    const { users } = (await list.json()) as { users?: { id: string; email?: string }[] };
+    if (!users?.length) break;
+    const found = users.find((u) => u.email?.toLowerCase() === email);
+    if (found) {
+      const updated = await fetch(`${projectUrl}/auth/v1/admin/users/${found.id}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ password, email_confirm: true }),
+      });
+      if (!updated.ok) throw new Error(`Não consegui trocar a senha de ${email}: ${await updated.text()}`);
+      return email;
+    }
+  }
+  throw new Error(`${email} existe mas não foi encontrado na lista de usuários.`);
+}
+
 async function deploySupabase(args: Args, ref: string, token: string, webUrl: string) {
   step('Ligando este repositório ao projeto Supabase');
   supabaseCli(['link', '--project-ref', ref]);
@@ -240,6 +283,12 @@ end $$;`);
     }
   }
 
+  if (args.testUser) {
+    step(`Criando a conta de teste ${args.testUser} (usuário e senha)`);
+    const email = await upsertTestUser(projectUrl, serviceRoleKey, args.testUser);
+    args.admin ??= email;
+  }
+
   if (args.admin) {
     step(`Dando acesso de admin a ${args.admin}`);
     runSql(`
@@ -271,6 +320,8 @@ function deployWeb(ref: string, webUrl: string, devDomain: string) {
     EXPO_PUBLIC_SUPABASE_URL: `https://${ref}.supabase.co`,
     EXPO_PUBLIC_SUPABASE_KEY: publicKey,
     EXPO_PUBLIC_INVITE_BASE_URL: webUrl,
+    // Login com usuário e senha (só testes; contas criadas com --test-user).
+    EXPO_PUBLIC_TEST_LOGIN: '1',
   });
 
   step('Publicando no EAS Hosting');

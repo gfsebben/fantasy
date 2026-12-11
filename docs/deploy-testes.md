@@ -43,6 +43,7 @@ saem com esse endereço.
 ### Opções
 
 - `--only supabase` ou `--only web`: só uma das partes (por exemplo, republicar a web depois de mudar telas).
+- `--test-user <usuario ou e-mail>` (com `TEST_USER_PASSWORD` no ambiente): cria ou atualiza uma conta com senha, já admin. A versão web de testes mostra "Entrar com senha" (`EXPO_PUBLIC_TEST_LOGIN=1`); a de produção não.
 - `--admin voce@exemplo.com`: dá acesso às telas de admin. A conta precisa existir: entre no app uma vez antes.
 - Pode rodar quantas vezes quiser: tudo é idempotente.
 
