@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Button } from '@/components/Button';
+import { RoundMatches } from '@/components/RoundMatches';
 import { Chip } from '@/components/Chip';
 import { formatGinga, formatPoints } from '@/domain/format';
 import { useAuth } from '@/lib/auth';
@@ -11,6 +12,7 @@ import { useGameState } from '@/lib/game-state';
 import { fetchMyLeagues, type MyLeague } from '@/lib/leagues';
 import { useLineupStore } from '@/lib/lineup-store';
 import { supabase } from '@/lib/supabase';
+import { useRoundMatches } from '@/lib/use-round-matches';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, shadows, spacing, typography } from '@/theme/theme';
 
@@ -27,6 +29,7 @@ export default function HomeScreen() {
 
   const teamId = state?.team?.id;
   const roundId = state?.round?.id;
+  const roundMatches = useRoundMatches(roundId);
 
   const loadScore = useCallback(async () => {
     if (!teamId || !roundId) return;
@@ -111,6 +114,13 @@ export default function HomeScreen() {
             </>
           )}
         </View>
+
+        {round ? (
+          <View style={styles.card}>
+            <Text style={styles.overline}>Jogos da rodada {round.number}</Text>
+            <RoundMatches matches={roundMatches.matches} />
+          </View>
+        ) : null}
 
         <View style={styles.card}>
           <Text style={styles.overline}>Minhas ligas</Text>

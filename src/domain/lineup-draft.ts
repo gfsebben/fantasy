@@ -251,3 +251,27 @@ export function toSaveLineupArgs(draft: Draft, roundId: number) {
     p_luxury: draft.luxuryId,
   };
 }
+
+/**
+ * Confere se a contratação cabe no patrimônio: o time depois da mudança não pode custar mais que o
+ * saldo. Só barra quando a mudança aumenta o custo (tirar ou trocar por alguém mais barato sempre pode,
+ * mesmo que o time já esteja acima do saldo por valorização ou preço novo).
+ */
+export function withinBudget(
+  before: Draft,
+  result: DraftResult,
+  player: DraftPlayer,
+  players: PlayerLookup,
+  balance: number,
+  config: LineupConfig = DEFAULT_LINEUP_CONFIG,
+): DraftResult {
+  if (!result.ok) return result;
+  const costBefore = draftCost(before, players, config);
+  const costAfter = draftCost(result.draft, players, config);
+  if (costAfter <= costBefore || costAfter <= balance) return result;
+  const missing = Math.round((costAfter - balance) * 100) / 100;
+  return {
+    ok: false,
+    error: `Gingas insuficientes para ${player.name}: faltam ${formatGinga(missing)}. Troque alguém por um jogador mais barato.`,
+  };
+}
