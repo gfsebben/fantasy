@@ -1,0 +1,316 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { BrandHeader } from '@/components/BrandHeader';
+import { Chip } from '@/components/Chip';
+import { ClubBadge } from '@/components/ClubBadge';
+import { FeedbackBar, type Feedback } from '@/components/FeedbackBar';
+import { Icon } from '@/components/Icon';
+import { Loading } from '@/components/Loading';
+import { Notice } from '@/components/Notice';
+import { formatGinga, formatNumber, formatVariation } from '@/domain/format';
+import { POSITIONS, type Position } from '@/domain/formations';
+import { draftCost, POSITION_NAMES } from '@/domain/lineup-draft';
+import { friendlyError } from '@/lib/errors';
+import { useGameState } from '@/lib/game-state';
+import { useLineupStore } from '@/lib/lineup-store';
+import type { MarketPlayer } from '@/lib/types';
+import { useRoundStatus } from '@/lib/use-round-status';
+import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
+
+type Sort = 'price_desc' | 'price_asc' | 'average' | 'variation';
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'price_desc', label: 'maior preço' },
+  { key: 'price_asc', label: 'menor preço' },
+  { key: 'average', label: 'maior média' },
+  { key: 'variation', label: 'mais valorizados' },
+];
+
+function normalize(text: string) {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+export default function MarketScreen() {
+  const params = useLocalSearchParams<{ posicao?: string; destino?: string }>();
+  const { state } = useGameState();
+  const store = useLineupStore();
+  const status = useRoundStatus();
+  const [query, setQuery] = useState('');
+  const [position, setPosition] = useState<Position | null>(null);
+  const [sort, setSort] = useState<Sort>('price_desc');
+  const [toBench, setToBench] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Vindo da escalação (vaga vazia): filtra a posição e escolhe titular ou banco.
+  useEffect(() => {
+    const p = params.posicao?.toUpperCase();
+    setPosition(p && (POSITIONS as readonly string[]).includes(p) ? (p as Position) : null);
+    setToBench(params.destino === 'banco');
+  }, [params.posicao, params.destino]);
+
+  const balance = Number(state?.team?.balance ?? 0);
+  const cost = draftCost(store.draft, store.players, store.config);
+  const marketOpen = status?.marketOpen ?? false;
+
+  const list = useMemo(() => {
+    const q = normalize(query.trim());
+    const filtered = store.marketList.filter(
+      (m) =>
+        (!position || m.position === position) &&
+        (!q || normalize(`${m.display_name} ${m.name} ${m.club_short_name ?? ''} ${m.club_code ?? ''}`).includes(q)),
+    );
+    const by: Record<Sort, (a: MarketPlayer, b: MarketPlayer) => number> = {
+      price_desc: (a, b) => b.price - a.price,
+      price_asc: (a, b) => a.price - b.price,
+      average: (a, b) => (b.average ?? -99) - (a.average ?? -99),
+      variation: (a, b) => b.variation - a.variation,
+    };
+    return [...filtered].sort(by[sort]);
+  }, [store.marketList, query, position, sort]);
+
+  function hire(m: MarketPlayer) {
+    const name = m.display_name;
+    if (toBench) {
+      const err = store.setBench(m.player_id);
+      setFeedback(err ? { text: err, tone: 'error' } : { text: `${name} foi para o banco.`, tone: 'ok' });
+      return;
+    }
+    const err = store.addStarter(m.player_id);
+    if (!err) {
+      setFeedback({ text: `${name} escalado.`, tone: 'ok' });
+      return;
+    }
+    // Sem vaga de titular: oferece o banco (técnico não tem banco).
+    setFeedback({
+      text: err,
+      tone: 'error',
+      action:
+        m.position === 'TEC'
+          ? undefined
+          : {
+              label: 'Pôr no banco',
+              onPress: () => {
+                const benchErr = store.setBench(m.player_id);
+                if (benchErr) setTimeout(() => setFeedback({ text: benchErr, tone: 'error' }), 0);
+              },
+            },
+    });
+  }
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await store.reload();
+    setRefreshing(false);
+  }
+
+  const sortLabel = SORTS.find((s) => s.key === sort)?.label ?? '';
+
+  return (
+    <View style={styles.flex}>
+      <BrandHeader
+        title="Mercado"
+        right={status ? <Chip label={status.chip} tone="accent" /> : undefined}
+        stats={[
+          { label: 'Saldo', value: formatGinga(balance - cost) },
+          { label: 'Patrimônio', value: formatGinga(balance) },
+          { label: 'Rodada', value: state?.round ? String(state.round.number) : '—' },
+        ]}
+      />
+
+      <View style={styles.controls}>
+        <View style={styles.search}>
+          <Icon name="search" size={18} color={colors.textMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar jogador ou clube"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Buscar jogador ou clube"
+            style={styles.searchInput}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        </View>
+        <FlatList
+          horizontal
+          data={[null, ...POSITIONS] as (Position | null)[]}
+          keyExtractor={(p) => p ?? 'todos'}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pills}
+          renderItem={({ item }) => (
+            <Chip
+              label={item ?? 'Todos'}
+              accessibilityLabel={item ? POSITION_NAMES[item].many : 'Todas as posições'}
+              selected={position === item}
+              onPress={() => setPosition(item)}
+            />
+          )}
+        />
+        <View style={styles.meta}>
+          <Text style={styles.metaText}>
+            {list.length} {list.length === 1 ? 'jogador' : 'jogadores'}
+            {toBench ? ' · escolhendo reserva' : ''}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ordenar: ${sortLabel}. Toque para mudar.`}
+            hitSlop={10}
+            onPress={() => setSort(SORTS[(SORTS.findIndex((s) => s.key === sort) + 1) % SORTS.length]!.key)}
+          >
+            <Text style={styles.sort}>Ordenar: {sortLabel}</Text>
+          </Pressable>
+        </View>
+        {!marketOpen && status ? <Notice text="Mercado fechado. Você pode ver os preços, mas não escalar." /> : null}
+        {toBench ? (
+          <Pressable onPress={() => setToBench(false)} accessibilityRole="button">
+            <Notice tone="highlight" text="Escolhendo reserva para o banco. Toque aqui para escalar titulares." />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {store.loading && store.marketList.length === 0 ? (
+        <Loading label="Carregando o mercado" />
+      ) : store.error ? (
+        <View style={styles.pad}>
+          <Notice tone="error" text={friendlyError(store.error)} />
+        </View>
+      ) : (
+        <FlatList
+          data={list}
+          keyExtractor={(m) => String(m.player_id)}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
+          contentContainerStyle={{ paddingBottom: 96 }}
+          initialNumToRender={20}
+          ListEmptyComponent={
+            <Text style={styles.empty}>
+              {store.marketList.length === 0
+                ? 'Os preços desta rodada ainda não foram publicados.'
+                : 'Nenhum jogador encontrado com esse filtro.'}
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <PlayerRow
+              player={item}
+              owned={store.draft.starters.includes(item.player_id) || store.draft.bench.includes(item.player_id)}
+              onBench={store.draft.bench.includes(item.player_id)}
+              disabled={!marketOpen}
+              onHire={() => hire(item)}
+              onSell={() => {
+                store.remove(item.player_id);
+                setFeedback({ text: `${item.display_name} saiu do time.`, tone: 'ok' });
+              }}
+            />
+          )}
+        />
+      )}
+      <FeedbackBar feedback={feedback} onClose={() => setFeedback(null)} />
+    </View>
+  );
+}
+
+function PlayerRow({
+  player,
+  owned,
+  onBench,
+  disabled,
+  onHire,
+  onSell,
+}: {
+  player: MarketPlayer;
+  owned: boolean;
+  onBench: boolean;
+  disabled: boolean;
+  onHire: () => void;
+  onSell: () => void;
+}) {
+  const variation = Number(player.variation);
+  const up = variation >= 0;
+  const avg = player.average === null ? 'sem média' : `média ${formatNumber(Number(player.average), 1)}`;
+  return (
+    <View style={styles.row}>
+      <ClubBadge code={player.club_code} primary={player.club_primary_color} secondary={player.club_secondary_color} />
+      <View style={styles.info}>
+        <Text style={styles.name} numberOfLines={1}>
+          {player.display_name}
+        </Text>
+        <Text style={styles.sub} numberOfLines={1}>
+          {player.position} · {avg} · {player.club_code ?? '—'}
+          {onBench ? ' · no banco' : ''}
+        </Text>
+      </View>
+      <View style={styles.priceBox}>
+        <Text style={styles.price}>{formatGinga(Number(player.price))}</Text>
+        <Text style={[styles.variation, { color: up ? colors.priceUp : colors.priceDown }]}>
+          {variation === 0 ? '' : up ? '▲ ' : '▼ '}
+          {formatVariation(variation)}
+        </Text>
+      </View>
+      {owned ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Vender ${player.display_name}`}
+          disabled={disabled}
+          onPress={onSell}
+          style={[styles.action, styles.sell, disabled && styles.disabled]}
+        >
+          <Icon name="minus" size={20} color={colors.brand} />
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Contratar ${player.display_name} por ${formatGinga(Number(player.price))}`}
+          disabled={disabled}
+          onPress={onHire}
+          style={[styles.action, styles.buy, disabled && styles.disabled]}
+        >
+          <Icon name="plus" size={22} color={colors.text} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  controls: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm + 2 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    height: sizes.inputHeight,
+  },
+  searchInput: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.text, height: '100%' },
+  pills: { gap: 6 },
+  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  metaText: { ...typography.caption, color: colors.textMuted },
+  sort: { ...typography.caption, fontFamily: fonts.bodyBold, color: colors.brand },
+  pad: { padding: spacing.lg },
+  empty: { ...typography.body, color: colors.textMuted, textAlign: 'center', padding: spacing.xxl },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  info: { flex: 1, minWidth: 0 },
+  name: { ...typography.bodyStrong, color: colors.text },
+  sub: { ...typography.caption, color: colors.textMuted },
+  priceBox: { alignItems: 'flex-end' },
+  price: { ...typography.number, color: colors.text },
+  variation: { ...typography.caption, fontFamily: fonts.bodySemi, fontVariant: ['tabular-nums'] },
+  action: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  buy: { backgroundColor: colors.accent },
+  sell: { borderWidth: 1.5, borderColor: colors.brand },
+  disabled: { opacity: 0.35 },
+});

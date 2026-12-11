@@ -1,0 +1,466 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+
+import { BrandHeader } from '@/components/BrandHeader';
+import { Button } from '@/components/Button';
+import { ClubBadge } from '@/components/ClubBadge';
+import { FeedbackBar, type Feedback } from '@/components/FeedbackBar';
+import { Icon } from '@/components/Icon';
+import { Loading } from '@/components/Loading';
+import { Notice } from '@/components/Notice';
+import { Sheet, type SheetAction } from '@/components/Sheet';
+import { formatGinga, formatPoints } from '@/domain/format';
+import { FORMATIONS, formationSlots, OUTFIELD_POSITIONS, type Position } from '@/domain/formations';
+import { benchByPosition, draftCost, POSITION_NAMES, startersByPosition } from '@/domain/lineup-draft';
+import { friendlyError } from '@/lib/errors';
+import { useGameState } from '@/lib/game-state';
+import { useLineupStore, type LineupPlayer } from '@/lib/lineup-store';
+import { supabase } from '@/lib/supabase';
+import { useRoundStatus } from '@/lib/use-round-status';
+import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
+
+type Slot = { position: Position; player: LineupPlayer | null; key: string };
+type SheetState = { title: string; subtitle?: string; actions: SheetAction[] } | null;
+
+export default function LineupScreen() {
+  const { state, refresh } = useGameState();
+  const store = useLineupStore();
+  const status = useRoundStatus();
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [points, setPoints] = useState<Map<number, number>>(new Map());
+
+  const marketOpen = status?.marketOpen ?? false;
+  const balance = Number(state?.team?.balance ?? 0);
+  const cost = draftCost(store.draft, store.players, store.config);
+  const roundId = state?.round?.id;
+
+  // Mercado fechado: mostra a pontuação (parcial ou final) de cada jogador escalado.
+  const loadPoints = useCallback(async () => {
+    const ids = [...store.draft.starters, ...store.draft.bench];
+    if (marketOpen || !roundId || ids.length === 0) return;
+    const { data } = await supabase
+      .from('player_round_scores')
+      .select('player_id, points')
+      .eq('round_id', roundId)
+      .in('player_id', ids);
+    setPoints(new Map((data ?? []).map((r) => [r.player_id as number, Number(r.points)])));
+  }, [marketOpen, roundId, store.draft.starters, store.draft.bench]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadPoints();
+    }, [loadPoints]),
+  );
+
+  if (store.loading && store.players.size === 0) return <Loading label="Carregando sua escalação" />;
+
+  const by = startersByPosition(store.draft, store.players);
+  const bench = benchByPosition(store.draft, store.players);
+  const slots = formationSlots(store.draft.formation);
+  const captain = store.draft.captainId ? store.players.get(store.draft.captainId) : undefined;
+
+  function line(pos: Position[]): Slot[] {
+    const out: Slot[] = [];
+    for (const p of pos) {
+      for (let i = 0; i < slots[p]; i++) out.push({ position: p, player: by[p][i] ?? null, key: `${p}${i}` });
+    }
+    return out;
+  }
+  // Defesa: lateral, zagueiros, lateral.
+  const defense = line(['ZAG']);
+  if (slots.LAT === 2) {
+    defense.unshift({ position: 'LAT', player: by.LAT[0] ?? null, key: 'LAT0' });
+    defense.push({ position: 'LAT', player: by.LAT[1] ?? null, key: 'LAT1' });
+  }
+  const rows: Slot[][] = [line(['ATA']), line(['MEI']), defense, line(['GOL'])];
+
+  function goMarket(position: Position, destino: 'titular' | 'banco') {
+    router.navigate({ pathname: '/mercado', params: { posicao: position, destino } });
+  }
+
+  function openStarter(slot: Slot) {
+    if (!marketOpen) return;
+    if (!slot.player) return goMarket(slot.position, 'titular');
+    const p = slot.player;
+    const actions: SheetAction[] = [];
+    if (p.position !== 'TEC') {
+      actions.push({
+        label: store.draft.captainId === p.id ? 'Capitão (×1,5)' : 'Fazer capitão (×1,5)',
+        selected: store.draft.captainId === p.id,
+        onPress: () => {
+          const err = store.setCaptain(p.id);
+          if (err) setFeedback({ text: err, tone: 'error' });
+        },
+      });
+    }
+    actions.push({ label: `Trocar por outro ${POSITION_NAMES[p.position].one}`, onPress: () => {
+      store.remove(p.id);
+      goMarket(p.position, 'titular');
+    } });
+    actions.push({ label: 'Tirar do time', tone: 'danger', onPress: () => store.remove(p.id) });
+    setSheet({ title: p.name, subtitle: `${POSITION_NAMES[p.position].one} · ${p.clubCode ?? '—'} · ${formatGinga(p.price)}`, actions });
+  }
+
+  function openBench(position: Exclude<Position, 'TEC'>) {
+    if (!marketOpen) return;
+    const p = bench[position];
+    if (!p) return goMarket(position, 'banco');
+    setSheet({
+      title: p.name,
+      subtitle: `Reserva · ${POSITION_NAMES[position].one} · ${formatGinga(p.price)}`,
+      actions: [
+        {
+          label: store.draft.luxuryId === p.id ? 'Reserva de luxo' : 'Marcar como reserva de luxo',
+          selected: store.draft.luxuryId === p.id,
+          onPress: () => {
+            const err = store.toggleLuxury(p.id);
+            if (err) setFeedback({ text: err, tone: 'error' });
+          },
+        },
+        { label: 'Trocar reserva', onPress: () => goMarket(position, 'banco') },
+        { label: 'Tirar do banco', tone: 'danger', onPress: () => store.remove(p.id) },
+      ],
+    });
+  }
+
+  function chooseFormation() {
+    setSheet({
+      title: 'Formação',
+      subtitle: 'Quem não couber na nova formação sai do time.',
+      actions: FORMATIONS.map((f) => ({
+        label: f,
+        selected: f === store.draft.formation,
+        onPress: () => {
+          const removed = store.changeFormation(f);
+          if (removed.length) {
+            setFeedback({ text: `Saíram para caber na ${f}: ${removed.map((p) => p.name).join(', ')}.`, tone: 'ok' });
+          }
+        },
+      })),
+    });
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await store.save();
+      setFeedback({ text: 'Escalação salva. Boa rodada!', tone: 'ok' });
+    } catch (e) {
+      setFeedback({ text: friendlyError(e), tone: 'error' });
+      void refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const formationButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Formação ${store.draft.formation}. Trocar formação`}
+      disabled={!marketOpen}
+      onPress={chooseFormation}
+      style={[styles.formation, !marketOpen && { opacity: 0.7 }]}
+    >
+      <Text style={styles.formationText}>{store.draft.formation}</Text>
+      {marketOpen ? <Text style={styles.formationText}>▾</Text> : null}
+    </Pressable>
+  );
+
+  const tec = by.TEC[0] ?? null;
+  const canSave = marketOpen && store.issues.length === 0 && (store.dirty || !store.hasSaved);
+
+  return (
+    <View style={styles.flex}>
+      <BrandHeader
+        title="Escalação"
+        right={formationButton}
+        stats={[
+          { label: 'Custo', value: formatGinga(cost) },
+          { label: 'Saldo', value: formatGinga(balance - cost) },
+          { label: 'Capitão', value: captain?.name ?? '—' },
+        ]}
+      />
+      <ScrollView contentContainerStyle={styles.body}>
+        {!marketOpen && status ? <Notice text={status.detail} /> : null}
+        {store.error ? <Notice tone="error" text={friendlyError(store.error)} /> : null}
+
+        <View style={styles.pitch}>
+          <PitchLines />
+          {rows.map((row, i) => (
+            <View key={i} style={styles.pitchRow}>
+              {row.map((slot) => (
+                <PlayerChip
+                  key={slot.key}
+                  slot={slot}
+                  captain={slot.player?.id === store.draft.captainId}
+                  points={slot.player ? points.get(slot.player.id) : undefined}
+                  editable={marketOpen}
+                  onPress={() => openStarter(slot)}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tec ? `Técnico ${tec.name}` : 'Escolher técnico'}
+          onPress={() => openStarter({ position: 'TEC', player: tec, key: 'TEC0' })}
+          style={styles.coach}
+        >
+          {tec ? (
+            <ClubBadge code={tec.clubCode} primary={tec.market.club_primary_color} secondary={tec.market.club_secondary_color} />
+          ) : (
+            <View style={styles.emptyBadge}>
+              <Icon name="plus" size={18} color={colors.brand} />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.overline}>Técnico</Text>
+            <Text style={styles.coachName}>{tec ? tec.name : 'Escolher técnico'}</Text>
+          </View>
+          <Text style={styles.coachPrice}>
+            {tec ? (points.has(tec.id) ? `${formatPoints(points.get(tec.id)!)} pts` : formatGinga(tec.price)) : ''}
+          </Text>
+        </Pressable>
+
+        <View>
+          <Text style={[styles.overline, { marginBottom: spacing.sm }]}>Banco de reservas</Text>
+          <View style={styles.bench}>
+            {OUTFIELD_POSITIONS.map((pos) => {
+              const p = bench[pos];
+              const luxury = p && p.id === store.draft.luxuryId;
+              return (
+                <Pressable
+                  key={pos}
+                  accessibilityRole="button"
+                  accessibilityLabel={p ? `Reserva ${POSITION_NAMES[pos].one}: ${p.name}${luxury ? ', reserva de luxo' : ''}` : `Escolher reserva ${POSITION_NAMES[pos].one}`}
+                  onPress={() => openBench(pos)}
+                  style={styles.benchCell}
+                >
+                  <View>
+                    {p ? (
+                      <ClubBadge code={p.clubCode} primary={p.market.club_primary_color} secondary={p.market.club_secondary_color} size={sizes.clubBadgeBench} />
+                    ) : (
+                      <View style={[styles.emptyBadge, { width: sizes.clubBadgeBench, height: sizes.clubBadgeBench }]}>
+                        <Icon name="plus" size={16} color={colors.brand} />
+                      </View>
+                    )}
+                    {luxury ? (
+                      <View style={styles.luxury}>
+                        <Text style={styles.luxuryText}>LUXO</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={styles.benchName} numberOfLines={1}>
+                    {p ? p.name : pos}
+                  </Text>
+                  <Text style={styles.benchPos}>{p ? (points.has(p.id) ? formatPoints(points.get(p.id)!) : pos) : 'vazio'}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.help}>
+            O reserva entra se o titular da posição não jogar. A reserva de luxo também entra no lugar do
+            titular de pior pontuação da posição dela, se pontuar mais que ele.
+          </Text>
+        </View>
+
+        {marketOpen && store.issues.length > 0 && store.draft.starters.length > 0 ? (
+          <View style={styles.issues}>
+            {store.issues.map((i) => (
+              <Text key={i} style={styles.issue}>
+                • {i}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
+        {marketOpen ? (
+          <View style={styles.actions}>
+            <Button
+              title={store.hasSaved && !store.dirty ? 'Escalação salva' : 'Salvar escalação'}
+              loading={saving}
+              disabled={!canSave}
+              onPress={save}
+            />
+            {store.dirty && store.hasSaved ? (
+              <Button title="Desfazer mudanças" variant="ghost" onPress={store.discard} />
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+      <Sheet visible={sheet !== null} title={sheet?.title ?? ''} subtitle={sheet?.subtitle} actions={sheet?.actions ?? []} onClose={() => setSheet(null)} />
+      <FeedbackBar feedback={feedback} onClose={() => setFeedback(null)} />
+    </View>
+  );
+}
+
+function PitchLines() {
+  return (
+    <Svg style={StyleSheet.absoluteFill} viewBox="0 0 358 392" preserveAspectRatio="none" pointerEvents="none">
+      {[0, 2, 4, 6].map((i) => (
+        <Rect key={i} x={0} y={i * 49} width={358} height={49} fill={colors.brand} fillOpacity={0.35} />
+      ))}
+      <Rect x={12} y={12} width={334} height={368} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2} fill="none" />
+      <Path d="M12 196 H346" stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2} />
+      <Circle cx={179} cy={196} r={40} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2} fill="none" />
+      <Rect x={99} y={318} width={160} height={62} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2} fill="none" />
+      <Rect x={99} y={12} width={160} height={62} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2} fill="none" />
+    </Svg>
+  );
+}
+
+function PlayerChip({
+  slot,
+  captain,
+  points,
+  editable,
+  onPress,
+}: {
+  slot: Slot;
+  captain: boolean;
+  points?: number;
+  editable: boolean;
+  onPress: () => void;
+}) {
+  const p = slot.player;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        p ? `${POSITION_NAMES[slot.position].one} ${p.name}${captain ? ', capitão' : ''}` : `Escalar ${POSITION_NAMES[slot.position].one}`
+      }
+      disabled={!editable && !p}
+      onPress={onPress}
+      style={styles.chip}
+    >
+      <View>
+        {p ? (
+          <ClubBadge code={p.clubCode} primary={p.market.club_primary_color} secondary={p.market.club_secondary_color} size={sizes.clubBadgeLineup} />
+        ) : (
+          <View style={[styles.emptySlot]}>
+            <Icon name="plus" size={18} color={colors.textOnBrand} />
+          </View>
+        )}
+        {captain ? (
+          <View style={styles.captain} accessibilityElementsHidden>
+            <Text style={styles.captainText}>C</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.chipLabel}>
+        <Text style={styles.chipName} numberOfLines={1}>
+          {p ? p.name : slot.position}
+        </Text>
+      </View>
+      {points !== undefined ? <Text style={styles.chipPoints}>{formatPoints(captain ? points * 1.5 : points)}</Text> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: 120 },
+  formation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    backgroundColor: colors.accent,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+  },
+  formationText: { fontFamily: fonts.bodyBlack, fontSize: 14, color: colors.text },
+  pitch: {
+    height: 380,
+    borderRadius: radii.xl,
+    backgroundColor: colors.pitch,
+    overflow: 'hidden',
+    justifyContent: 'space-around',
+    paddingVertical: spacing.sm,
+  },
+  pitchRow: { flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-start' },
+  chip: { width: 72, alignItems: 'center', gap: 3 },
+  emptySlot: {
+    width: sizes.clubBadgeLineup,
+    height: sizes.clubBadgeLineup,
+    borderRadius: sizes.clubBadgeLineup / 2,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipLabel: { backgroundColor: 'rgba(8,46,28,0.85)', borderRadius: radii.sm, paddingHorizontal: 6, paddingVertical: 2, maxWidth: 72 },
+  chipName: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.textOnBrand },
+  chipPoints: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.accent, fontVariant: ['tabular-nums'] },
+  captain: {
+    position: 'absolute',
+    top: -4,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  captainText: { fontFamily: fonts.bodyBlack, fontSize: 11, color: colors.text },
+  coach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 56,
+  },
+  emptyBadge: {
+    width: sizes.clubBadge,
+    height: sizes.clubBadge,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overline: { ...typography.overline, color: colors.textMuted },
+  coachName: { ...typography.bodyStrong, color: colors.text },
+  coachPrice: { ...typography.number, color: colors.text },
+  bench: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  benchCell: { alignItems: 'center', gap: 4, width: 60 },
+  benchName: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.text },
+  benchPos: { fontSize: 10, fontFamily: fonts.bodyMedium, color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  luxury: {
+    position: 'absolute',
+    top: -6,
+    right: -10,
+    backgroundColor: colors.accent,
+    borderRadius: radii.sm,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
+  luxuryText: { fontFamily: fonts.bodyBlack, fontSize: 9, color: colors.text, letterSpacing: 0.3 },
+  help: { ...typography.caption, color: colors.textMuted, marginTop: spacing.sm },
+  issues: { backgroundColor: colors.surfaceHighlight, borderRadius: radii.md, padding: spacing.md, gap: 4 },
+  issue: { ...typography.caption, fontSize: 13, color: colors.text },
+  actions: { gap: spacing.xs },
+});

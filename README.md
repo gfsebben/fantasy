@@ -29,12 +29,13 @@ npm start                     # app (Expo)
 ## Estrutura
 
 ```
-src/app/            telas (Expo Router)
+src/app/            telas (Expo Router): entrar, código, criar time, abas Início/Mercado/Escalação/Perfil
+src/components/     peças visuais (cabeçalho, distintivo de clube, botões, folha de ações)
+src/lib/            Supabase, login, estado do jogo, rascunho da escalação
 src/theme/          tokens de design (Direção A · Arquibancada)
 src/domain/         regras de jogo puras, com testes
 src/domain/game/    motor de pontuação: scouts, capitão, banco, reserva de luxo, técnico, valorização
 scripts/            simulação da temporada (calibração da tabela e da valorização)
-src/lib/            cliente Supabase
 supabase/migrations esquema do banco (núcleo da seção 8 + RLS + pontuação 2027)
 supabase/functions  Edge Functions (importador Sportmonks, ainda esqueleto)
 ```
