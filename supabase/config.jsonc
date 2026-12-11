@@ -484,6 +484,8 @@
   // código confia na claim role depois disso (_shared/auth/service-role.ts).
   "functions": {
     "send-push": { "verify_jwt": true },
+    "score-round": { "verify_jwt": true },
+    "import-sportmonks": { "verify_jwt": true },
   },
 
   "analytics": {

@@ -64,7 +64,7 @@ export async function setupReplaySeason(db: ScoringDb, bundle: SeasonBundle, opt
 
   // Pasta só com jogos (sem elencos): quem jogou em 2026 fica disponível no mercado.
   if (Object.keys(bundle.squads).length === 0) {
-    const smIds = [...new Set(bundle.fixtures.flatMap((f) => (f.lineups ?? []).map((l) => l.player_id)))];
+    const smIds = [...new Set(bundle.fixtures.flatMap((f) => (f.lineups ?? []).map((l) => l.player_id)).filter((id) => id != null))];
     const rows = await db.selectIn('players', 'sportmonks_player_id', smIds, 'sportmonks_player_id,name,display_name');
     await db.upsert('players', rows.map((p) => ({ ...p, is_active: true })), 'sportmonks_player_id');
   }
@@ -156,7 +156,7 @@ export async function setupReplaySeason(db: ScoringDb, bundle: SeasonBundle, opt
   const allPlayers = await db.selectIn(
     'players',
     'sportmonks_player_id',
-    [...new Set(bundle.fixtures.flatMap((f) => (f.lineups ?? []).map((l) => l.player_id)))],
+    [...new Set(bundle.fixtures.flatMap((f) => (f.lineups ?? []).map((l) => l.player_id)).filter((id) => id != null))],
     'sportmonks_player_id,position',
   );
   const positionBySm = new Map(allPlayers.map((p) => [num(p.sportmonks_player_id), p.position]));

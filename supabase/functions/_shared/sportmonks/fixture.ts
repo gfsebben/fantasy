@@ -135,7 +135,8 @@ export function parseFixture(payload: unknown): ParsedFixture {
   if (!homeRaw || !awayRaw) throw new Error(`Jogo ${String(f.id)} sem os dois participantes`);
   const team = (t: typeof homeRaw): FixtureTeam => ({ id: t.id, name: t.name, shortCode: t.shortCode, goals: goalsBy.get(t.id) ?? 0 });
 
-  const players: FixturePlayer[] = arr(f.lineups).map((lineup) => {
+  // O dump de 2026 tem entradas de escalação sem player_id (jogador não identificado): ficam de fora.
+  const players: FixturePlayer[] = arr(f.lineups).filter((lineup) => num(lineup.player_id) !== null && num(lineup.team_id) !== null).map((lineup) => {
     const details = arr(lineup.details);
     const player = obj(lineup.player);
     const detailed = obj(lineup.detailedposition) ?? obj(lineup.detailedPosition);

@@ -12,6 +12,8 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { isServiceRoleRequest } from '../_shared/auth/service-role.ts';
+
 import { SportmonksClient, SportmonksError } from '../_shared/sportmonks/client.ts';
 import { supabaseImportDb } from '../_shared/sportmonks/supabase-db.ts';
 import { replaySource, runConsolidate, runFixture, runLive, runReplayTick, sportmonksSource } from '../_shared/scoring/jobs.ts';
@@ -35,7 +37,7 @@ type Body = { job?: string; round_id?: number; fixture_id?: number; final?: bool
 
 Deno.serve(async (request) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  if (request.headers.get('Authorization') !== `Bearer ${serviceKey}`) {
+  if (!isServiceRoleRequest(request, serviceKey)) {
     return Response.json({ error: 'Não autorizado.' }, { status: 401 });
   }
   const body = (await request.json().catch(() => ({}))) as Body;
