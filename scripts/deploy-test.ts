@@ -149,7 +149,11 @@ async function patchAuthConfig(ref: string, token: string, webUrl: string) {
     rate_limit_email_sent: 100,
   });
   // No plano grátis, o Supabase só deixa trocar o modelo de e-mail com SMTP próprio configurado.
-  if (response.status === 400 && (await response.clone().text()).includes('entitlement')) {
+  // Sem SMTP o Supabase responde 400 (entitlement_required, modelo) ou 401 ("Custom SMTP required", limite).
+  if (
+    (response.status === 400 || response.status === 401) &&
+    /entitlement|Custom SMTP required/.test(await response.clone().text())
+  ) {
     console.warn(
       '⚠ O Supabase não deixou trocar o modelo de e-mail (precisa de SMTP próprio no plano grátis).\n' +
         '  O e-mail de login sai com o modelo padrão (link, sem o código de 6 dígitos) e com limite baixo por hora.\n' +
