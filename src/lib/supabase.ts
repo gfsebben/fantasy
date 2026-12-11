@@ -20,8 +20,10 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    // PKCE: o login com Google volta ao app com um código que é trocado pela sessão.
-    flowType: 'pkce',
+    // Celular: PKCE (o login com Google volta ao app com um código trocado pela sessão).
+    // Web: implícito, para o link do e-mail funcionar aberto em outro aparelho ou depois de um novo
+    // pedido (no PKCE, cada pedido troca o segredo guardado no navegador e o link antigo deixa de valer).
+    flowType: Platform.OS === 'web' ? 'implicit' : 'pkce',
     // Na web, o retorno do Google cai na própria página; no celular, tratamos o link à mão.
     detectSessionInUrl: Platform.OS === 'web',
   },
