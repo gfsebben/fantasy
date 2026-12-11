@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { router, Stack, usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Loading } from '@/components/Loading';
@@ -26,7 +27,11 @@ export default function RootLayout() {
         <GameStateProvider>
           <LineupStoreProvider>
             <StatusBar style="light" />
-            <RootNavigator />
+            <View style={styles.page}>
+              <View style={styles.frame}>
+                <RootNavigator />
+              </View>
+            </View>
           </LineupStoreProvider>
         </GameStateProvider>
       </AuthProvider>
@@ -90,3 +95,14 @@ function RootNavigator() {
     </Stack>
   );
 }
+
+// No computador, a versão web fica na largura de um celular, centralizada (o app é desenhado para celular).
+const WEB_MAX_WIDTH = 520;
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: Platform.OS === 'web' ? colors.brand : colors.background },
+  frame:
+    Platform.OS === 'web'
+      ? { flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center', backgroundColor: colors.background }
+      : { flex: 1 },
+});
