@@ -11,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Notice } from '@/components/Notice';
 import { RoundMatches } from '@/components/RoundMatches';
-import { AVAILABILITY_FILTERS, type Availability } from '@/domain/availability';
+import { AVAILABILITY_FILTERS, availabilityRank, type Availability } from '@/domain/availability';
 import { fixtureLabel, type ClubFixture } from '@/domain/fixtures';
 import { formatGinga, formatNumber, formatVariation } from '@/domain/format';
 import { POSITIONS, type Position } from '@/domain/formations';
@@ -24,12 +24,13 @@ import { useRoundMatches } from '@/lib/use-round-matches';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
 
-type Sort = 'price_desc' | 'price_asc' | 'average' | 'variation';
+type Sort = 'price_desc' | 'price_asc' | 'average' | 'variation' | 'status';
 const SORTS: { key: Sort; label: string }[] = [
   { key: 'price_desc', label: 'maior preço' },
   { key: 'price_asc', label: 'menor preço' },
   { key: 'average', label: 'maior média' },
   { key: 'variation', label: 'mais valorizados' },
+  { key: 'status', label: 'status' },
 ];
 
 function normalize(text: string) {
@@ -75,6 +76,10 @@ export default function MarketScreen() {
       price_asc: (a, b) => a.price - b.price,
       average: (a, b) => (b.average ?? -99) - (a.average ?? -99),
       variation: (a, b) => b.variation - a.variation,
+      // Mesmo status: mais caro primeiro.
+      status: (a, b) =>
+        availabilityRank(a.availability, a.availability_source) - availabilityRank(b.availability, b.availability_source) ||
+        b.price - a.price,
     };
     return [...filtered].sort(by[sort]);
   }, [store.marketList, query, position, availability, sort]);
@@ -116,6 +121,8 @@ export default function MarketScreen() {
     setRefreshing(false);
   }
 
+  // "status" só entra no ciclo de ordenação quando a rodada tem alguma informação.
+  const sorts = hasAvailability ? SORTS : SORTS.filter((s) => s.key !== 'status');
   const sortLabel = SORTS.find((s) => s.key === sort)?.label ?? '';
 
   return (
@@ -188,7 +195,7 @@ export default function MarketScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Ordenar: ${sortLabel}. Toque para mudar.`}
             hitSlop={10}
-            onPress={() => setSort(SORTS[(SORTS.findIndex((s) => s.key === sort) + 1) % SORTS.length]!.key)}
+            onPress={() => setSort(sorts[(sorts.findIndex((s) => s.key === sort) + 1) % sorts.length]!.key)}
           >
             <Text style={styles.sort}>Ordenar: {sortLabel}</Text>
           </Pressable>

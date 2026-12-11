@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { availabilityBadge, lineupAvailabilityAlert } from './availability';
+import { availabilityBadge, availabilityRank, lineupAvailabilityAlert } from './availability';
 
 describe('availabilityBadge', () => {
   it('sem informação não mostra selo', () => {
@@ -42,5 +42,29 @@ describe('lineupAvailabilityAlert', () => {
 describe('dúvida', () => {
   it('selo próprio', () => {
     expect(availabilityBadge('doubtful', 'sidelined')).toEqual({ label: 'Dúvida', tone: 'caution', description: 'Em dúvida para o jogo' });
+  });
+});
+
+describe('availabilityRank', () => {
+  it('titular, provável, dúvida, reserva, machucado, suspenso, sem informação', () => {
+    const list = [
+      { s: null, src: null },
+      { s: 'suspended', src: 'sidelined' },
+      { s: 'reserve', src: 'expected_lineup' },
+      { s: 'probable', src: 'expected_lineup' },
+      { s: 'injured', src: 'sidelined' },
+      { s: 'doubtful', src: 'sidelined' },
+      { s: 'probable', src: 'official_lineup' },
+    ] as const;
+    const sorted = [...list].sort((a, b) => availabilityRank(a.s, a.src) - availabilityRank(b.s, b.src));
+    expect(sorted.map((x) => `${x.s}:${x.src}`)).toEqual([
+      'probable:official_lineup',
+      'probable:expected_lineup',
+      'doubtful:sidelined',
+      'reserve:expected_lineup',
+      'injured:sidelined',
+      'suspended:sidelined',
+      'null:null',
+    ]);
   });
 });

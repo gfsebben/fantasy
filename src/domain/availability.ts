@@ -59,3 +59,11 @@ export function lineupAvailabilityAlert(players: { name: string; availability: A
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`;
   return `Atenção: ${list}.`;
 }
+
+const STATUS_ORDER: Record<Availability, number> = { probable: 1, doubtful: 2, reserve: 3, injured: 4, suspended: 5 };
+
+/** Ordem "por status": titular confirmado, provável, dúvida, reserva, machucado, suspenso, sem informação. */
+export function availabilityRank(status: Availability | null | undefined, source?: AvailabilitySource | null): number {
+  if (!status) return 9;
+  return status === 'probable' && source === 'official_lineup' ? 0 : STATUS_ORDER[status];
+}

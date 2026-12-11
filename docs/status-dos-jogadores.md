@@ -1,6 +1,6 @@
 # Status dos jogadores no mercado
 
-Selos e filtros no mercado: **Provável** (ou **Titular**, com a escalação oficial), **Reserva**
+Selos, filtros e ordenação ("Ordenar: status") no mercado: **Provável** (ou **Titular**, com a escalação oficial), **Reserva**
 (ou **Banco**), **Dúvida**, **Machucado** e **Suspenso**. Na escalação, um aviso lista os escalados
 machucados ou suspensos.
 
