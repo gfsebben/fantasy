@@ -63,6 +63,10 @@ export function Sheet({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(16,32,26,0.45)' },
   sheet: {
+    // Na web, no computador, acompanha a largura do app (520, ver src/app/_layout.tsx).
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.xxl,
     borderTopRightRadius: radii.xxl,
