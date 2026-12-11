@@ -2,9 +2,9 @@
 // lineups.details;lineups.player;lineups.detailedposition) -> dados neutros para o motor de pontuação.
 // Código puro: usado pelo simulador da temporada e, depois, pelo importador.
 
-import type { MatchStatus } from '../../../../src/domain/game/round';
-import type { StatLine } from '../../../../src/domain/game/scouts';
-import { mapPosition, SPORTMONKS_TYPE_IDS as T, type PlayerPosition } from './mapping';
+import type { MatchStatus } from '../../../../src/domain/game/round.ts';
+import type { StatLine } from '../../../../src/domain/game/scouts.ts';
+import { mapPosition, SPORTMONKS_TYPE_IDS as T, type PlayerPosition } from './mapping.ts';
 
 /** Lineup type_id: 11 = titular, 12 = banco. */
 const LINEUP_STARTER = 11;

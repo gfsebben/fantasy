@@ -82,18 +82,30 @@ describe('validateLineup', () => {
     expect(codes).toEqual(expect.arrayContaining(['captain_not_starter', 'luxury_not_on_bench', 'duplicate_bench_position', 'duplicate_player']));
   });
 
-  it('saldo: soma titulares e técnico, reservas não contam', () => {
+  it('saldo: soma titulares, técnico e reservas (banco pago)', () => {
     const prices = new Map<PlayerId, number>();
-    for (const p of [...base.starters, ...base.bench]) prices.set(p.playerId, 8.33);
+    for (const p of base.starters) prices.set(p.playerId, 8.33);
+    for (const p of base.bench) prices.set(p.playerId, 4);
     prices.set(50, 8.37);
-    expect(validateLineup(base, { balance: 100, prices })).toEqual([]); // 11 × 8,33 + 8,37 = 100,00
-    expect(validateLineup(base, { balance: 99.99, prices })).toEqual([{ code: 'over_budget', cost: 100, balance: 99.99 }]);
+    expect(validateLineup(base, { balance: 120, prices })).toEqual([]); // 11 × 8,33 + 8,37 + 5 × 4 = 120,00
+    expect(validateLineup(base, { balance: 119.99, prices })).toEqual([{ code: 'over_budget', cost: 120, balance: 119.99 }]);
+    prices.delete(29);
+    expect(validateLineup(base, { balance: 200, prices }).map((e) => e.code)).toContain('missing_price');
+    prices.set(29, 4);
     prices.delete(50);
     expect(validateLineup(base, { balance: 100, prices }).map((e) => e.code)).toContain('missing_price');
   });
 });
 
 describe('regras decididas (LINEUP_RULES)', () => {
+  it('reserva de luxo que entra no lugar do capitão (que jogou e foi o pior) herda a braçadeira', () => {
+    // Decisão do Gabriel, 10/12/2026: o capitão 9 fez 1, a reserva de luxo 29 fez 4 e assume com ×1,5.
+    const lux = { ...base, luxuryReserveId: 29 };
+    const score = scoreLineup(lux, results({ 9: played(1), 29: played(4) }), LINEUP_RULES);
+    expect(score.entries.find((e) => e.playerId === 29)).toMatchObject({ role: 'luxury_reserve', replacedPlayerId: 9, isCaptain: true, points: 6 });
+    expect(score.entries.filter((e) => e.isCaptain)).toHaveLength(1);
+  });
+
   it('capitão com jogo adiado: o reserva entra e herda a braçadeira', () => {
     const r = results({ 29: played(6) });
     r.set(9, postponed);

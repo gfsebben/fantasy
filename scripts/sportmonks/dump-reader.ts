@@ -35,3 +35,24 @@ export function readSeasonBundle(dir: string = DEFAULT_DUMP_DIR): SeasonBundle {
   }
   return { season, teams, squads, fixtures: readFixtures(dir) };
 }
+
+/**
+ * Bundle montado só com os jogos (quando a pasta tem só fixtures/, como a cópia na nuvem).
+ * Clubes e rodadas saem dos próprios jogos; jogadores, das escalações; sem elencos e sem técnicos.
+ */
+export function bundleFromFixtures(dir: string): SeasonBundle {
+  const fixtures = readFixtures(dir) as (SmFixture & { round?: { id: number; name: string } | null; participants?: SmTeam[] })[];
+  if (!fixtures.length) throw new Error(`Nenhum jogo em ${join(dir, 'fixtures')}`);
+  const rounds = new Map<number, { id: number; name: string }>();
+  const teams = new Map<number, SmTeam>();
+  for (const f of fixtures) {
+    if (f.round) rounds.set(f.round.id, { id: f.round.id, name: f.round.name });
+    for (const p of f.participants ?? []) teams.set(p.id, { id: p.id, name: p.name, short_code: p.short_code });
+  }
+  return {
+    season: { id: fixtures[0]!.season_id, league_id: 648, name: '2026', rounds: [...rounds.values()] },
+    teams: [...teams.values()],
+    squads: {},
+    fixtures,
+  };
+}

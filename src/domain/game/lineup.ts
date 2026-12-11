@@ -1,8 +1,8 @@
 // Escalação: validação e pontuação do time do usuário na rodada (CLAUDE.md, seção 5).
 
-import { formationSlots, OUTFIELD_POSITIONS, type Formation, type OutfieldPosition } from '../formations';
-import { fromCents, toCents } from './points';
-import type { PlayerRoundResult } from './round';
+import { formationSlots, OUTFIELD_POSITIONS, type Formation, type OutfieldPosition } from '../formations.ts';
+import { fromCents, toCents } from './points.ts';
+import type { PlayerRoundResult } from './round.ts';
 
 export type PlayerId = number;
 
@@ -51,7 +51,7 @@ export type LineupError =
 /**
  * Confere a escalação contra a formação, o banco, o capitão, a reserva de luxo e o saldo.
  * O banco carimba posição e preço e faz a mesma checagem; esta função serve ao app e aos testes.
- * Reservas não entram no custo (o saldo paga os 11 titulares e o técnico).
+ * O saldo paga os 11 titulares, o técnico e os reservas (banco pago: decisão do Gabriel, 10/12/2026).
  */
 export function validateLineup(
   lineup: Lineup,
@@ -86,7 +86,7 @@ export function validateLineup(
 
   if (budget) {
     let costCents = 0;
-    for (const id of [...lineup.starters.map((p) => p.playerId), lineup.coachId]) {
+    for (const id of [...lineup.starters.map((p) => p.playerId), lineup.coachId, ...lineup.bench.map((p) => p.playerId)]) {
       const price = budget.prices.get(id);
       if (price === undefined) errors.push({ code: 'missing_price', playerId: id });
       else costCents += toCents(price);

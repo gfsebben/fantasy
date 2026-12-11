@@ -8,7 +8,7 @@
 // - o preço tende ao "preço justo" = média de pontos ÷ pontos por moeda.
 // Jogador que não entrou em campo (inclusive jogo adiado) mantém o preço.
 
-import { fromCents, mean, toCents } from './points';
+import { fromCents, mean, toCents } from './points.ts';
 
 export interface ValuationConfig {
   /** Pontos esperados por moeda de preço. Um jogador de G$ 10 precisa fazer ~10 × isto para valorizar. */

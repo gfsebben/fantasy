@@ -4,8 +4,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseScoringRules, type ScoringRuleRow } from './rules';
-import type { ScoringRule } from './scouts';
+import { parseScoringRules, type ScoringRuleRow } from './rules.ts';
+import type { ScoringRule } from './scouts.ts';
 
 const MIGRATIONS_DIR = join(__dirname, '../../../supabase/migrations');
 
