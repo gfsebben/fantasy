@@ -1,4 +1,4 @@
-import { formatDateTimeBR } from './format';
+import { formatDateTimeShortBR } from './format';
 
 // Jogos da rodada vistos por clube: "o próximo jogo" de cada jogador no mercado e na escalação.
 
@@ -31,7 +31,7 @@ export function fixturesByClub(matches: readonly RoundMatch[]): Map<number, Club
   return map;
 }
 
-/** "PAL x FLA · sáb, 12/12 às 19h00" (mandante primeiro), ou o estado do jogo. */
+/** "PAL x FLA · sáb 12/12 19h00" (mandante primeiro), ou o estado do jogo. */
 export function fixtureLabel(f: ClubFixture | undefined): string {
   if (!f) return 'sem jogo na rodada';
   const m = f.match;
@@ -46,7 +46,7 @@ export function fixtureLabel(f: ClubFixture | undefined): string {
     case 'finished':
       return `${m.home?.code ?? '—'} ${m.home_score ?? 0} x ${m.away_score ?? 0} ${m.away?.code ?? '—'} · encerrado`;
     default:
-      return m.kickoff_at ? `${teams} · ${formatDateTimeBR(m.kickoff_at)}` : `${teams} · a definir`;
+      return m.kickoff_at ? `${teams} · ${formatDateTimeShortBR(m.kickoff_at)}` : `${teams} · a definir`;
   }
 }
 
