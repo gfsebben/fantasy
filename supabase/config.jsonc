@@ -480,6 +480,12 @@
     // },
   },
 
+  // Funções chamadas só pelo pg_cron com a service_role: o gateway precisa conferir o JWT, porque o
+  // código confia na claim role depois disso (_shared/auth/service-role.ts).
+  "functions": {
+    "send-push": { "verify_jwt": true },
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

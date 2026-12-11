@@ -17,6 +17,7 @@ import { benchByPosition, draftCost, POSITION_NAMES, startersByPosition } from '
 import { friendlyError } from '@/lib/errors';
 import { useGameState } from '@/lib/game-state';
 import { useLineupStore, type LineupPlayer } from '@/lib/lineup-store';
+import { enablePush, getPushStatus } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
@@ -148,7 +149,17 @@ export default function LineupScreen() {
     setSaving(true);
     try {
       await store.save();
-      setFeedback({ text: 'Escalação salva. Boa rodada!', tone: 'ok' });
+      // Depois de salvar é a hora certa de oferecer os avisos (mercado fechando, capitão).
+      const push = await getPushStatus().catch(() => 'unsupported' as const);
+      setFeedback(
+        push === 'undetermined'
+          ? {
+              text: 'Escalação salva! Quer aviso antes de o mercado fechar?',
+              tone: 'ok',
+              action: { label: 'Quero', onPress: () => void enablePush().catch(() => undefined) },
+            }
+          : { text: 'Escalação salva. Boa rodada!', tone: 'ok' },
+      );
     } catch (e) {
       setFeedback({ text: friendlyError(e), tone: 'error' });
       void refresh();
