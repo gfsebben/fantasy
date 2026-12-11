@@ -9,11 +9,12 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { isServiceRoleRequest } from '../_shared/auth/service-role.ts';
 import { sendExpoPush, type OutboxRow } from '../_shared/push/expo.ts';
 
 Deno.serve(async (request) => {
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  if (request.headers.get('Authorization') !== `Bearer ${serviceKey}`) {
+  if (!isServiceRoleRequest(request, serviceKey)) {
     return Response.json({ error: 'Não autorizado.' }, { status: 401 });
   }
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } });
