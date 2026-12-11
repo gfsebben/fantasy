@@ -137,6 +137,18 @@ export async function sendEmailCode(email: string) {
   if (error) throw error;
 }
 
+// Só no ambiente de testes (EXPO_PUBLIC_TEST_LOGIN=1): login com usuário e senha, para quem administra
+// testar sem depender de e-mail. Usuário sem "@" vira <usuario>@teste.golacofg (contas criadas à mão).
+export const TEST_LOGIN_ENABLED = process.env.EXPO_PUBLIC_TEST_LOGIN === '1';
+export const TEST_LOGIN_DOMAIN = 'teste.golacofg';
+
+export async function signInWithTestPassword(user: string, password: string) {
+  const login = user.trim().toLowerCase();
+  const email = login.includes('@') ? login : `${login}@${TEST_LOGIN_DOMAIN}`;
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
 export async function verifyEmailCode(email: string, code: string) {
   const { error } = await supabase.auth.verifyOtp({
     email: email.trim().toLowerCase(),
