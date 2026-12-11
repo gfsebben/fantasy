@@ -287,7 +287,7 @@ function PlayerRow({
         <Text style={styles.sub} numberOfLines={1}>
           {player.position} · {avg}
           {onBench ? ' · no banco' : ''}
-          {player.availability_reason && (player.availability === 'injured' || player.availability === 'suspended')
+          {player.availability_reason && player.availability !== 'probable' && player.availability !== 'reserve'
             ? ` · ${player.availability_reason}`
             : ''}
         </Text>

@@ -6,11 +6,12 @@ import { colors, fonts, radii } from '@/theme/theme';
 const TONES: Record<AvailabilityTone, { bg: string; fg: string }> = {
   ok: { bg: colors.brandSoft, fg: colors.priceUp },
   neutral: { bg: colors.border, fg: colors.textMuted },
+  caution: { bg: colors.surfaceHighlight, fg: colors.text },
   danger: { bg: colors.danger, fg: colors.textOnBrand },
   warning: { bg: colors.accent, fg: colors.textOnAccent },
 };
 
-/** Selo de status do jogador (Provável, Reserva, Machucado, Suspenso). Nada quando não há informação. */
+/** Selo de status do jogador (Provável, Reserva, Dúvida, Machucado, Suspenso). Nada quando não há informação. */
 export function AvailabilityBadge({
   status,
   source,

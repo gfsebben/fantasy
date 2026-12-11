@@ -112,7 +112,7 @@ def main() -> None:
     status, body = get(f"/football/fixtures/{fixture_id}", {"include": "participants"})
     teams = [p["id"] for p in (body.get("data") or {}).get("participants", [])]
     for team in teams[:1]:
-        status, body = get(f"/football/teams/{team}", {"include": "sidelined.sideline;sidelined.type"})
+        status, body = get(f"/football/teams/{team}", {"include": "sidelined.type"})
         rows = (body.get("data") or {}).get("sidelined")
         if "data" not in body:
             print(f"  - sidelined do clube {team}: RECUSADO ({status}): {body.get('message')}")

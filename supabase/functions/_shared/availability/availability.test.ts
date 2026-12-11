@@ -106,6 +106,32 @@ describe('deriveFixtureAvailability', () => {
     expect(statusOf(f, 51)).toMatchObject({ status: 'injured', reason: 'volta prevista 15/02', expected_return: '2027-02-15' });
   });
 
+  it('Brasileirão real: category "suspended" (jogo 19621709, 11/12/2026)', () => {
+    const f = fixture({
+      sidelined: [
+        { player_id: 70, participant_id: HOME, type_id: 1611, sideline: { category: 'suspended', start_date: '2027-01-20', end_date: '2027-01-28', completed: false } },
+      ],
+    });
+    expect(statusOf(f, 70)).toMatchObject({ status: 'suspended', reason: 'cartões amarelos', expected_return: null });
+  });
+
+  it('"Doubtful" (tipo 1682) é dúvida, não machucado', () => {
+    const f = fixture({
+      sidelined: [{ player_id: 71, participant_id: HOME, type_id: 1682, sideline: { category: 'injury', start_date: '2027-01-25', end_date: null, completed: false } }],
+    });
+    expect(statusOf(f, 71)).toMatchObject({ status: 'doubtful', source: 'sidelined', reason: null });
+  });
+
+  it('lesão vale sobre dúvida quando há os dois registros', () => {
+    const f = fixture({
+      sidelined: [
+        { player_id: 72, participant_id: HOME, type_id: 1682 },
+        { player_id: 72, participant_id: HOME, type_id: 587 },
+      ],
+    });
+    expect(statusOf(f, 72)?.status).toBe('injured');
+  });
+
   it('category da Sportmonks vale sobre o tipo', () => {
     const f = fixture({ sidelined: [{ player_id: 52, participant_id: HOME, type_id: 587, sideline: { category: 'suspension', completed: false } }] });
     expect(statusOf(f, 52)?.status).toBe('suspended');

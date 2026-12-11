@@ -38,3 +38,9 @@ describe('lineupAvailabilityAlert', () => {
     expect(lineupAvailabilityAlert([{ name: 'Bia', availability: 'reserve' }, { name: 'Eva', availability: null }])).toBeNull();
   });
 });
+
+describe('dúvida', () => {
+  it('selo próprio', () => {
+    expect(availabilityBadge('doubtful', 'sidelined')).toEqual({ label: 'Dúvida', tone: 'caution', description: 'Em dúvida para o jogo' });
+  });
+});

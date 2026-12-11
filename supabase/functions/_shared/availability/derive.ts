@@ -10,14 +10,14 @@
 //
 // Regras:
 // - Escalação oficial vale sobre tudo (se o clube escalou o jogador, ele joga).
-// - Sem escalação oficial, quem está em sidelined ativo na data do jogo fica machucado/suspenso,
+// - Sem escalação oficial, quem está em sidelined ativo na data do jogo fica machucado/suspenso/em dúvida,
 //   mesmo que a escalação esperada o traga.
 // - Com alguma escalação (oficial, esperada ou prevista) do clube, quem não aparece nela é reserva.
 // - Sem escalação nenhuma do clube, quem não está em sidelined fica sem informação (null).
 
 import type { SmFixture } from '../sportmonks/types.ts';
 
-export type AvailabilityStatus = 'probable' | 'reserve' | 'injured' | 'suspended';
+export type AvailabilityStatus = 'probable' | 'reserve' | 'doubtful' | 'injured' | 'suspended';
 export type AvailabilitySource = 'official_lineup' | 'expected_lineup' | 'predicted_lineup' | 'sidelined' | 'replay';
 
 export const OFFICIAL_STARTER = 11;
@@ -27,6 +27,9 @@ export const EXPECTED_BENCH = 77615;
 
 /** Tipos de suspensão (model_type injury_suspension). O resto do catálogo é lesão, doença ou outro motivo. */
 export const SUSPENSION_TYPE_IDS: ReadonlySet<number> = new Set([1608, 1611, 1610, 1616, 1692, 1615, 561]);
+
+/** "Doubtful" (category injury): jogador em dúvida, não necessariamente fora. */
+export const DOUBTFUL_TYPE_IDS: ReadonlySet<number> = new Set([1682]);
 
 /** Texto em português para as suspensões conhecidas (o catálogo da Sportmonks é em inglês). */
 const SUSPENSION_REASON: Record<number, string> = {
@@ -51,7 +54,7 @@ export interface SmSidelined {
   participant_id?: number | null;
   type_id?: number | null;
   sideline?: {
-    category?: string | null; // 'injury' | 'suspension'
+    category?: string | null; // 'injury' | 'suspended' (visto no Brasileirão em 11/12/2026; a doc diz 'suspension')
     start_date?: string | null;
     end_date?: string | null;
     games_missed?: number | null;
@@ -103,11 +106,14 @@ export function sidelinedOn(entry: SmSidelined, fixtureDate: string | null): boo
   return true;
 }
 
-export function sidelinedCategory(entry: SmSidelined): 'injured' | 'suspended' {
-  const category = entry.sideline?.category?.toLowerCase();
-  if (category === 'suspension') return 'suspended';
-  if (category === 'injury') return 'injured';
+export type SidelinedStatus = 'doubtful' | 'injured' | 'suspended';
+
+export function sidelinedCategory(entry: SmSidelined): SidelinedStatus {
   const typeId = entry.type_id ?? entry.type?.id ?? null;
+  const category = entry.sideline?.category?.toLowerCase();
+  if (category === 'suspension' || category === 'suspended') return 'suspended';
+  if (typeId != null && DOUBTFUL_TYPE_IDS.has(typeId)) return 'doubtful';
+  if (category === 'injury') return 'injured';
   return typeId != null && SUSPENSION_TYPE_IDS.has(typeId) ? 'suspended' : 'injured';
 }
 
@@ -116,12 +122,12 @@ function formatReturn(date: string): string {
   return `${d}/${m}`;
 }
 
-function sidelinedReason(entry: SmSidelined, status: 'injured' | 'suspended'): string | null {
+function sidelinedReason(entry: SmSidelined, status: SidelinedStatus): string | null {
   const typeId = entry.type_id ?? entry.type?.id ?? null;
   const parts: string[] = [];
   if (status === 'suspended' && typeId != null && SUSPENSION_REASON[typeId]) parts.push(SUSPENSION_REASON[typeId]!);
   const end = day(entry.sideline?.end_date);
-  if (status === 'injured' && end) parts.push(`volta prevista ${formatReturn(end)}`);
+  if (status !== 'suspended' && end) parts.push(`volta prevista ${formatReturn(end)}`);
   return parts.length ? parts.join(' · ') : null;
 }
 
@@ -190,21 +196,23 @@ export function deriveFixtureAvailability(fixture: SmPrematchFixture, opts: { re
       if (official && byPlayer.has(s.player_id)) continue; // escalado oficialmente: joga
       const status = sidelinedCategory(s);
       const prev = byPlayer.get(s.player_id);
-      // Suspensão vale sobre lesão quando há os dois registros.
-      if (prev && (prev.status === 'suspended' || (prev.status === 'injured' && status === 'injured'))) continue;
+      // Com dois registros vale o mais grave: suspensão, depois lesão, depois dúvida.
+      if (prev && prev.source === 'sidelined' && SEVERITY[prev.status] >= SEVERITY[status]) continue;
       byPlayer.set(s.player_id, {
         sportmonks_player_id: s.player_id,
         sportmonks_team_id: teamId,
         status,
         source: 'sidelined',
         reason: sidelinedReason(s, status),
-        expected_return: status === 'injured' ? day(s.sideline?.end_date) : null,
+        expected_return: status === 'suspended' ? null : day(s.sideline?.end_date),
       });
     }
     players.push(...byPlayer.values());
   }
   return { players, teamsWithLineup };
 }
+
+const SEVERITY: Record<AvailabilityStatus, number> = { probable: 0, reserve: 0, doubtful: 1, injured: 2, suspended: 3 };
 
 export interface RosterPlayer {
   player_id: number;
@@ -246,5 +254,5 @@ export function roundAvailability(fixtures: FixtureAvailability[], roster: Roste
 
 // Clube com dois jogos na rodada (raro): vale o status mais "forte".
 function rank(p: PlayerAvailability): number {
-  return { probable: 4, reserve: 1, injured: 2, suspended: 3 }[p.status];
+  return { probable: 5, reserve: 1, doubtful: 4, injured: 2, suspended: 3 }[p.status];
 }

@@ -1,11 +1,11 @@
--- Golaço FG · status dos jogadores no mercado: provável titular, reserva, machucado, suspenso.
+-- Golaço FG · status dos jogadores no mercado: provável titular, reserva, dúvida, machucado, suspenso.
 --
 -- Fonte: Sportmonks (escalação oficial, escalação esperada/prevista quando o plano liberar e
 -- "sidelined" para lesões e suspensões). Gravado pela rotina 'availability' da Edge Function
 -- score-round (supabase/functions/_shared/availability), a cada 15 minutos com o mercado aberto.
 -- No ambiente de testes (replay), vem da escalação e dos desfalques reais do jogo de 2026.
 
-create type public.availability_status as enum ('probable', 'reserve', 'injured', 'suspended');
+create type public.availability_status as enum ('probable', 'reserve', 'doubtful', 'injured', 'suspended');
 create type public.availability_source as enum ('official_lineup', 'expected_lineup', 'predicted_lineup', 'sidelined', 'replay', 'admin');
 
 create table public.player_availability (

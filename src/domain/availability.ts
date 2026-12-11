@@ -1,14 +1,15 @@
-// Status do jogador no mercado (provável, reserva, machucado, suspenso): textos e filtros.
+// Status do jogador no mercado (provável, reserva, dúvida, machucado, suspenso): textos e filtros.
 // Os dados vêm da view market_players (supabase/migrations/20261211100000_player_availability.sql).
 
-export type Availability = 'probable' | 'reserve' | 'injured' | 'suspended';
+export type Availability = 'probable' | 'reserve' | 'doubtful' | 'injured' | 'suspended';
 export type AvailabilitySource = 'official_lineup' | 'expected_lineup' | 'predicted_lineup' | 'sidelined' | 'replay' | 'admin';
 
-export type AvailabilityTone = 'ok' | 'neutral' | 'danger' | 'warning';
+export type AvailabilityTone = 'ok' | 'neutral' | 'caution' | 'danger' | 'warning';
 
 export const AVAILABILITY_FILTERS: { key: Availability; label: string; many: string }[] = [
   { key: 'probable', label: 'Prováveis', many: 'prováveis titulares' },
   { key: 'reserve', label: 'Reservas', many: 'reservas' },
+  { key: 'doubtful', label: 'Dúvidas', many: 'jogadores em dúvida' },
   { key: 'injured', label: 'Machucados', many: 'machucados' },
   { key: 'suspended', label: 'Suspensos', many: 'suspensos' },
 ];
@@ -38,6 +39,8 @@ export function availabilityBadge(
       return official
         ? { label: 'Banco', tone: 'neutral', description: `Começa no banco na escalação oficial${detail}` }
         : { label: 'Reserva', tone: 'neutral', description: `Deve começar no banco${detail}` };
+    case 'doubtful':
+      return { label: 'Dúvida', tone: 'caution', description: `Em dúvida para o jogo${detail}` };
     case 'injured':
       return { label: 'Machucado', tone: 'danger', description: `Machucado${detail}` };
     case 'suspended':

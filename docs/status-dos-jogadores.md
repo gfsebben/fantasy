@@ -1,7 +1,7 @@
 # Status dos jogadores no mercado
 
 Selos e filtros no mercado: **Provável** (ou **Titular**, com a escalação oficial), **Reserva**
-(ou **Banco**), **Machucado** e **Suspenso**. Na escalação, um aviso lista os escalados
+(ou **Banco**), **Dúvida**, **Machucado** e **Suspenso**. Na escalação, um aviso lista os escalados
 machucados ou suspensos.
 
 ## De onde vem (Sportmonks v3, consultado em 11/12/2026)
@@ -17,14 +17,23 @@ O dump de 2026 (`fixtures/<id>.json`) já traz `sidelined` em 300 dos 380 jogos,
 (sem categoria). Suspensões: 1608 vermelho, 1611 amarelos, 1610, 1616, 1692, 1615, 561. O resto
 do catálogo `injury_suspension` é lesão, doença ou outro motivo (tratado como machucado).
 
+Conferido na API em 11/12/2026 (plano Starter, teste até 24/12, sem add-ons; jogo 19621709):
+`lineups` e `sidelined.sideline;sidelined.type` liberados; `expectedLineups` recusado (403);
+`predictedLineups` aceito, mas vazio em jogo encerrado (confirmar quando houver jogo de 2027;
+a temporada 2027 é a 29792 e ainda não tem jogos). No Brasileirão, `sideline.category` vem
+`injury` ou **`suspended`** (a doc diz `suspension`; o código aceita os dois). O tipo 1682
+"Doubtful" vem com category `injury` e vira **Dúvida**. Metadata 572 `{confirmed: true}` marca a
+escalação oficial confirmada. No endpoint de clube, o include é `sidelined.type` (lá não existe
+`sidelined.sideline`).
+
 Para conferir o que o plano libera: `python tools/sportmonks_availability_check.py` no PC do
 Gabriel (com `SPORTMONKS_API_TOKEN` na sessão).
 
 ## Regras (`supabase/functions/_shared/availability/derive.ts`)
 
 1. Escalação oficial completa (11 titulares) vale sobre tudo.
-2. Sem oficial: quem está em `sidelined` ativo na data do jogo é machucado/suspenso, mesmo se a
-   escalação esperada o traz. Suspensão vale sobre lesão.
+2. Sem oficial: quem está em `sidelined` ativo na data do jogo é machucado, suspenso ou dúvida,
+   mesmo se a escalação esperada o traz. Com dois registros, vale suspensão > lesão > dúvida.
 3. Depois, a esperada; sem ela, a prevista.
 4. Clube com alguma escalação: quem não aparece nela é reserva ("fora da lista").
 5. Clube sem escalação nenhuma: quem não está em `sidelined` fica sem informação (sem selo).
