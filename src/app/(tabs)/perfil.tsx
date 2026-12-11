@@ -22,9 +22,11 @@ export default function ProfileScreen() {
   const [message, setMessage] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [push, setPush] = useState<PushStatus | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     void getPushStatus().then(setPush);
+    void supabase.rpc('am_i_admin').then(({ data }) => setIsAdmin(Boolean(data)));
   }, []);
 
   async function turnOnPush() {
@@ -110,8 +112,26 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
+        {isAdmin ? (
+          <View style={styles.card}>
+            <Text style={styles.overline}>Administração</Text>
+            <Link href="/admin/participantes" style={styles.link}>
+              Participantes e escalações
+            </Link>
+            <Link href="/admin/rodadas" style={styles.link}>
+              Horários das rodadas
+            </Link>
+            <Link href="/admin/posicoes" style={styles.link}>
+              Jogadores sem posição
+            </Link>
+          </View>
+        ) : null}
+
         <View style={styles.card}>
           <Text style={styles.overline}>Conta</Text>
+          <Link href="/regras" style={styles.link}>
+            Como jogar: regras, pontuação e preços
+          </Link>
           <Link href="/privacidade" style={styles.link}>
             Política de privacidade
           </Link>

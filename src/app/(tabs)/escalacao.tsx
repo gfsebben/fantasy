@@ -15,7 +15,9 @@ import { formatGinga, formatPoints } from '@/domain/format';
 import { FORMATIONS, formationSlots, OUTFIELD_POSITIONS, type Position } from '@/domain/formations';
 import { benchByPosition, draftCost, POSITION_NAMES, startersByPosition } from '@/domain/lineup-draft';
 import { friendlyError } from '@/lib/errors';
+import { opponentShort, type ClubFixture } from '@/domain/fixtures';
 import { useGameState } from '@/lib/game-state';
+import { useRoundMatches } from '@/lib/use-round-matches';
 import { useLineupStore, type LineupPlayer } from '@/lib/lineup-store';
 import { enablePush, getPushStatus } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
@@ -27,6 +29,8 @@ type SheetState = { title: string; subtitle?: string; actions: SheetAction[] } |
 
 export default function LineupScreen() {
   const { state, refresh } = useGameState();
+  const { byClub } = useRoundMatches(state?.round?.id);
+  const fixtureOf = (clubId: number | null | undefined) => (clubId ? byClub.get(clubId) : undefined);
   const store = useLineupStore();
   const status = useRoundStatus();
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -196,7 +200,14 @@ export default function LineupScreen() {
         ]}
       />
       <ScrollView contentContainerStyle={styles.body}>
-        {!marketOpen && status ? <Notice text={status.detail} /> : null}
+        {!marketOpen && status ? (
+          <>
+            <Notice text={status.detail} />
+            {state?.round && state.round.status !== 'scheduled' ? (
+              <Button title="Acompanhar a rodada ao vivo" variant="accent" onPress={() => router.push('/rodada')} />
+            ) : null}
+          </>
+        ) : null}
         {store.error ? <Notice tone="error" text={friendlyError(store.error)} /> : null}
 
         <View style={styles.pitch}>
@@ -209,6 +220,7 @@ export default function LineupScreen() {
                   slot={slot}
                   captain={slot.player?.id === store.draft.captainId}
                   points={slot.player ? points.get(slot.player.id) : undefined}
+                  fixture={fixtureOf(slot.player?.market.club_id)}
                   editable={marketOpen}
                   onPress={() => openStarter(slot)}
                 />
@@ -270,7 +282,9 @@ export default function LineupScreen() {
                   <Text style={styles.benchName} numberOfLines={1}>
                     {p ? p.name : pos}
                   </Text>
-                  <Text style={styles.benchPos}>{p ? (points.has(p.id) ? formatPoints(points.get(p.id)!) : pos) : 'vazio'}</Text>
+                  <Text style={styles.benchPos}>
+                    {p ? (points.has(p.id) ? formatPoints(points.get(p.id)!) : `${pos} · ${opponentShort(fixtureOf(p.market.club_id))}`) : 'vazio'}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -330,12 +344,14 @@ function PlayerChip({
   slot,
   captain,
   points,
+  fixture,
   editable,
   onPress,
 }: {
   slot: Slot;
   captain: boolean;
   points?: number;
+  fixture?: ClubFixture;
   editable: boolean;
   onPress: () => void;
 }) {
@@ -368,6 +384,11 @@ function PlayerChip({
         <Text style={styles.chipName} numberOfLines={1}>
           {p ? p.name : slot.position}
         </Text>
+        {p && points === undefined ? (
+          <Text style={styles.chipFixture} numberOfLines={1}>
+            {opponentShort(fixture)}
+          </Text>
+        ) : null}
       </View>
       {points !== undefined ? <Text style={styles.chipPoints}>{formatPoints(captain ? points * 1.5 : points)}</Text> : null}
     </Pressable>
@@ -409,6 +430,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: { backgroundColor: 'rgba(8,46,28,0.85)', borderRadius: radii.sm, paddingHorizontal: 6, paddingVertical: 2, maxWidth: 72 },
   chipName: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.textOnBrand },
+  chipFixture: { fontFamily: fonts.bodyMedium, fontSize: 10, color: 'rgba(255,255,255,0.8)', textAlign: 'center' },
   chipPoints: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.accent, fontVariant: ['tabular-nums'] },
   captain: {
     position: 'absolute',
