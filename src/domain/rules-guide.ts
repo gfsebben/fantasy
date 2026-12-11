@@ -164,7 +164,7 @@ export function valuationSections(
     {
       title: 'Mínimo para valorizar',
       body: [
-        'Cada jogador tem um mínimo de pontos para valorizar na rodada. Ele aparece no mercado e depende do preço e das últimas pontuações:',
+        'Cada jogador tem um mínimo de pontos para valorizar na rodada. Ele depende do preço e das últimas pontuações:',
         `Mínimo = ${minFormula}.`,
         'Jogador caro precisa pontuar mais para subir. Quem vem jogando bem também precisa manter o nível.',
       ],
