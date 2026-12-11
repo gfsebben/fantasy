@@ -23,8 +23,8 @@ describe('próximo jogo por clube', () => {
   const byClub = fixturesByClub(ms);
 
   it('mostra mandante x visitante e o horário de Brasília', () => {
-    expect(fixtureLabel(byClub.get(1))).toBe('PAL x FLA · sáb, 12/12 às 19h00');
-    expect(fixtureLabel(byClub.get(2))).toBe('PAL x FLA · sáb, 12/12 às 19h00');
+    expect(fixtureLabel(byClub.get(1))).toBe('PAL x FLA · sáb 12/12 19h00');
+    expect(fixtureLabel(byClub.get(2))).toBe('PAL x FLA · sáb 12/12 19h00');
   });
 
   it('jogo adiado, ao vivo e clube sem jogo', () => {

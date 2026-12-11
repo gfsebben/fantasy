@@ -89,3 +89,10 @@ export function parseDateTimeBR(input: string, referenceIso: string): string | n
   if (check.getUTCDate() !== day || check.getUTCMonth() !== month - 1) return null;
   return new Date(utc).toISOString();
 }
+
+/** "qua 27/01 19h30" (Brasília), curto para caber embaixo do nome do jogador. */
+export function formatDateTimeShortBR(iso: string): string {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600 * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${WEEKDAYS[d.getUTCDay()]} ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}h${p(d.getUTCMinutes())}`;
+}
