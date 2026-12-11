@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { BrandHeader } from '@/components/BrandHeader';
 import { Chip } from '@/components/Chip';
 import { ClubBadge } from '@/components/ClubBadge';
@@ -10,6 +11,7 @@ import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Notice } from '@/components/Notice';
 import { RoundMatches } from '@/components/RoundMatches';
+import { AVAILABILITY_FILTERS, type Availability } from '@/domain/availability';
 import { fixtureLabel, type ClubFixture } from '@/domain/fixtures';
 import { formatGinga, formatNumber, formatVariation } from '@/domain/format';
 import { POSITIONS, type Position } from '@/domain/formations';
@@ -41,6 +43,7 @@ export default function MarketScreen() {
   const status = useRoundStatus();
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState<Position | null>(null);
+  const [availability, setAvailability] = useState<Availability | null>(null);
   const [sort, setSort] = useState<Sort>('price_desc');
   const [toBench, setToBench] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -64,6 +67,7 @@ export default function MarketScreen() {
     const filtered = store.marketList.filter(
       (m) =>
         (!position || m.position === position) &&
+        (!availability || m.availability === availability) &&
         (!q || normalize(`${m.display_name} ${m.name} ${m.club_short_name ?? ''} ${m.club_code ?? ''}`).includes(q)),
     );
     const by: Record<Sort, (a: MarketPlayer, b: MarketPlayer) => number> = {
@@ -73,7 +77,9 @@ export default function MarketScreen() {
       variation: (a, b) => b.variation - a.variation,
     };
     return [...filtered].sort(by[sort]);
-  }, [store.marketList, query, position, sort]);
+  }, [store.marketList, query, position, availability, sort]);
+  // Os filtros de status só aparecem quando a rodada já tem alguma informação.
+  const hasAvailability = useMemo(() => store.marketList.some((m) => m.availability != null), [store.marketList]);
 
   function hire(m: MarketPlayer) {
     const name = m.display_name;
@@ -153,6 +159,26 @@ export default function MarketScreen() {
             />
           )}
         />
+        {hasAvailability ? (
+          <FlatList
+            horizontal
+            data={[null, ...AVAILABILITY_FILTERS.map((f) => f.key)] as (Availability | null)[]}
+            keyExtractor={(a) => a ?? 'todos-status'}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pills}
+            renderItem={({ item }) => {
+              const filter = AVAILABILITY_FILTERS.find((f) => f.key === item);
+              return (
+                <Chip
+                  label={filter?.label ?? 'Qualquer status'}
+                  accessibilityLabel={filter ? `Só ${filter.many}` : 'Jogadores com qualquer status'}
+                  selected={availability === item}
+                  onPress={() => setAvailability(item)}
+                />
+              );
+            }}
+          />
+        ) : null}
         <View style={styles.meta}>
           <Text style={styles.metaText}>
             {list.length} {list.length === 1 ? 'jogador' : 'jogadores'}
@@ -252,12 +278,18 @@ function PlayerRow({
     <View style={styles.row}>
       <ClubBadge code={player.club_code} primary={player.club_primary_color} secondary={player.club_secondary_color} />
       <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>
-          {player.display_name}
-        </Text>
+        <View style={styles.nameRow}>
+          <Text style={styles.name} numberOfLines={1}>
+            {player.display_name}
+          </Text>
+          <AvailabilityBadge status={player.availability} source={player.availability_source} reason={player.availability_reason} />
+        </View>
         <Text style={styles.sub} numberOfLines={1}>
           {player.position} · {avg}
           {onBench ? ' · no banco' : ''}
+          {player.availability_reason && (player.availability === 'injured' || player.availability === 'suspended')
+            ? ` · ${player.availability_reason}`
+            : ''}
         </Text>
         <Text style={styles.fixture} numberOfLines={1}>
           {fixtureLabel(fixture)}
@@ -330,7 +362,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   info: { flex: 1, minWidth: 0 },
-  name: { ...typography.bodyStrong, color: colors.text },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  name: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
   sub: { ...typography.caption, color: colors.textMuted },
   priceBox: { alignItems: 'flex-end' },
   price: { ...typography.number, color: colors.text },

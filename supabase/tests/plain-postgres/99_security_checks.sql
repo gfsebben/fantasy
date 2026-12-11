@@ -192,6 +192,10 @@ do $$ begin
 exception when others then
   if sqlerrm not like '%sem jogo agendado%' then raise; end if;
 end $$;
+select pg_temp.check(
+  (select bool_and(job = 'availability') from private.due_scoring_jobs()),
+  'com o mercado aberto, só o status dos jogadores (migração 20261211100000)');
+update public.rounds set availability_updated_at = now() where season_id = 1;
 select pg_temp.check(not exists (select 1 from private.due_scoring_jobs()), 'nada a rodar com jogo daqui a 2 h');
 update public.matches set kickoff_at = now() + interval '2 minutes' where round_id = (select id from public.rounds where season_id = 1 and number = 3);
 select pg_temp.check((select array_agg(job) = '{live}' from private.due_scoring_jobs()), 'parciais ao vivo quando o jogo vai começar');

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { AVAILABILITY_FILTERS } from './availability';
 import { FORMATIONS } from './formations';
 import { INITIAL_PRICE_CONFIG, VALUATION_CONFIG } from './game/season-rules';
 
@@ -26,5 +27,12 @@ describe('banco e código usam as mesmas regras', () => {
     const stored = JSON.parse(match![1]!);
     expect(stored.valuation).toEqual(VALUATION_CONFIG);
     expect(stored.initialPrice).toEqual(INITIAL_PRICE_CONFIG);
+  });
+
+  it('os status de disponibilidade do banco são os filtros do mercado', () => {
+    const match = allMigrations.match(/create type public\.availability_status as enum \(([^)]*)\)/);
+    expect(match).not.toBeNull();
+    const inDatabase = [...match![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(inDatabase).toEqual(AVAILABILITY_FILTERS.map((f) => f.key));
   });
 });

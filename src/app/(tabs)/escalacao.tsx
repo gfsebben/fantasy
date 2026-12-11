@@ -11,6 +11,7 @@ import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Notice } from '@/components/Notice';
 import { Sheet, type SheetAction } from '@/components/Sheet';
+import { lineupAvailabilityAlert } from '@/domain/availability';
 import { formatGinga, formatPoints } from '@/domain/format';
 import { FORMATIONS, formationSlots, OUTFIELD_POSITIONS, type Position } from '@/domain/formations';
 import { benchByPosition, draftCost, POSITION_NAMES, startersByPosition } from '@/domain/lineup-draft';
@@ -65,6 +66,12 @@ export default function LineupScreen() {
 
   const by = startersByPosition(store.draft, store.players);
   const bench = benchByPosition(store.draft, store.players);
+  const availabilityAlert = lineupAvailabilityAlert(
+    [...store.draft.starters, ...store.draft.bench].flatMap((id) => {
+      const p = store.players.get(id);
+      return p ? [{ name: p.name, availability: p.market.availability }] : [];
+    }),
+  );
   const slots = formationSlots(store.draft.formation);
   const captain = store.draft.captainId ? store.players.get(store.draft.captainId) : undefined;
 
@@ -209,6 +216,7 @@ export default function LineupScreen() {
           </>
         ) : null}
         {store.error ? <Notice tone="error" text={friendlyError(store.error)} /> : null}
+        {marketOpen && availabilityAlert ? <Notice tone="highlight" text={availabilityAlert} /> : null}
 
         <View style={styles.pitch}>
           <PitchLines />

@@ -26,6 +26,7 @@ const UNIQUES: Record<string, string[][]> = {
   player_round_scores: [['player_id', 'round_id']],
   player_prices: [['player_id', 'round_id']],
   team_round_scores: [['team_id', 'round_id']],
+  player_availability: [['round_id', 'player_id']],
 };
 
 export class MemoryDb implements ScoringDb {
