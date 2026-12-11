@@ -66,6 +66,13 @@ describe('parseFixture', () => {
     expect(gk.stats).toMatchObject({ minutes: 90, goalsConcededOnField: 2, saves: 4, goals: 0 });
   });
 
+  it('ignora entrada de escalação sem player_id (existe no dump de 2026)', () => {
+    const withGhost = { data: { ...payload.data, lineups: [...payload.data.lineups, { player_id: null, team_id: 2696, type_id: 12, details: [] }] } };
+    const parsed = parseFixture(withGhost);
+    expect(parsed.players).toHaveLength(payload.data.lineups.length);
+    expect(parsed.players.every((p) => Number.isInteger(p.playerId))).toBe(true);
+  });
+
   it('segundo amarelo conta como vermelho', () => {
     expect(fixture.players.find((p) => p.playerId === 1)!.stats).toMatchObject({ yellowCards: 1, redCards: 1 });
   });
