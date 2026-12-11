@@ -49,3 +49,24 @@ select public.admin_set_player_position(1, 'LAT');
 commit;
 reset role;
 select pg_temp.check((select position = 'LAT' and position_source = 'admin' from public.players where id = 1), 'admin define a posição e marca a origem');
+
+-- Lista de participantes: só admin
+update auth.users set email = 'ana@exemplo.com' where id = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  perform pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+  perform count(*) from public.admin_list_users();
+  raise exception 'devia recusar';
+exception when others then
+  if sqlerrm not like '%Só administradores%' then raise; end if;
+end $$;
+reset role;
+
+begin;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.check((select count(*) = 2 from public.admin_list_users()), 'admin vê todos os cadastrados');
+select pg_temp.check(
+  (select email = 'ana@exemplo.com' and team_id is null and lineup_formation is null and lineup_starters = 0
+   from public.admin_list_users() where user_id = '11111111-1111-1111-1111-111111111111'),
+  'cadastrado sem time aparece sem escalação');
+commit;
+reset role;

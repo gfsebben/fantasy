@@ -115,6 +115,9 @@ export default function ProfileScreen() {
         {isAdmin ? (
           <View style={styles.card}>
             <Text style={styles.overline}>Administração</Text>
+            <Link href="/admin/participantes" style={styles.link}>
+              Participantes e escalações
+            </Link>
             <Link href="/admin/rodadas" style={styles.link}>
               Horários das rodadas
             </Link>
@@ -126,6 +129,9 @@ export default function ProfileScreen() {
 
         <View style={styles.card}>
           <Text style={styles.overline}>Conta</Text>
+          <Link href="/regras" style={styles.link}>
+            Como jogar: regras, pontuação e preços
+          </Link>
           <Link href="/privacidade" style={styles.link}>
             Política de privacidade
           </Link>

@@ -147,6 +147,12 @@ export default function HomeScreen() {
             onPress={() => router.navigate(leagues && leagues.length > 0 ? '/ligas' : '/liga/nova')}
           />
         </View>
+
+        <View style={styles.card}>
+          <Text style={styles.overline}>Como jogar</Text>
+          <Text style={styles.text}>Regras, pontos de cada scout e como os preços sobem e descem.</Text>
+          <Button title="Ver as regras" variant="outline" onPress={() => router.push('/regras')} />
+        </View>
       </ScrollView>
     </View>
   );
