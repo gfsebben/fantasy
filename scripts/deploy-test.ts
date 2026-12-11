@@ -144,6 +144,8 @@ async function patchAuthConfig(ref: string, token: string, webUrl: string) {
     mailer_templates_magic_link_content: template,
     mailer_subjects_confirmation: subject,
     mailer_templates_confirmation_content: template,
+    // Com SMTP próprio dá para subir o limite padrão de e-mails por hora (testes com amigos).
+    rate_limit_email_sent: 100,
   });
   // No plano grátis, o Supabase só deixa trocar o modelo de e-mail com SMTP próprio configurado.
   if (response.status === 400 && (await response.clone().text()).includes('entitlement')) {
