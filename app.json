@@ -39,6 +39,12 @@
     "scheme": "golacofg",
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "gfsebben-org",
+    "extra": {
+      "eas": {
+        "projectId": "fb9bec50-b2aa-478d-b40b-0ac55886ef3e"
+      }
     }
   }
 }

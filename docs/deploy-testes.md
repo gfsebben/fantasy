@@ -50,8 +50,10 @@ saem com esse endereço.
 
 - **Login com Google e Apple**: chaves nos consoles do Google e da Apple, depois no painel do Supabase
   (passo a passo em `docs/app-login-e-contas.md`). Sem isso, o login por código de e-mail já funciona.
-- **E-mails**: o envio padrão do Supabase tem limite baixo por hora. Para mais testadores, configure um
-  SMTP (Authentication > SMTP Settings).
+- **E-mails (código de 6 dígitos)**: no plano grátis o Supabase só deixa trocar o modelo de e-mail com
+  um SMTP próprio (Authentication > SMTP Settings; o Resend tem plano grátis). Sem isso, o script avisa e
+  segue: o e-mail sai com o modelo padrão (link) e com limite baixo por hora. Depois de configurar o SMTP,
+  rode `npm run deploy:test -- --only supabase` de novo.
 - **Avisos push na web**: não existem; teste push só no app instalado (EAS Build).
 
 ## Por que `web.output: "server"`

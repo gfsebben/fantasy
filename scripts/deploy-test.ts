@@ -125,20 +125,35 @@ function fetchKeys(): { publicKey: string; serviceRoleKey: string } {
 async function patchAuthConfig(ref: string, token: string, webUrl: string) {
   const template = readFileSync(join(ROOT, 'supabase/templates/email-code.html'), 'utf8');
   const subject = 'Seu código para entrar no Golaço FG';
-  const response = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      site_url: webUrl,
-      uri_allow_list: [`${webUrl}/**`, 'golacofg://**', 'exp://**'].join(','),
-      mailer_otp_length: 6,
-      mailer_otp_exp: 3600,
-      mailer_subjects_magic_link: subject,
-      mailer_templates_magic_link_content: template,
-      mailer_subjects_confirmation: subject,
-      mailer_templates_confirmation_content: template,
-    }),
+  const base = {
+    site_url: webUrl,
+    uri_allow_list: [`${webUrl}/**`, 'golacofg://**', 'exp://**'].join(','),
+    mailer_otp_length: 6,
+    mailer_otp_exp: 3600,
+  };
+  const patch = (body: object) =>
+    fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  let response = await patch({
+    ...base,
+    mailer_subjects_magic_link: subject,
+    mailer_templates_magic_link_content: template,
+    mailer_subjects_confirmation: subject,
+    mailer_templates_confirmation_content: template,
   });
+  // No plano grátis, o Supabase só deixa trocar o modelo de e-mail com SMTP próprio configurado.
+  if (response.status === 400 && (await response.clone().text()).includes('entitlement')) {
+    console.warn(
+      '⚠ O Supabase não deixou trocar o modelo de e-mail (precisa de SMTP próprio no plano grátis).\n' +
+        '  O e-mail de login sai com o modelo padrão (link, sem o código de 6 dígitos) e com limite baixo por hora.\n' +
+        '  Configure em Authentication > SMTP Settings e rode de novo: npm run deploy:test -- --only supabase',
+    );
+    response = await patch(base);
+  }
   if (!response.ok) {
     throw new Error(`Supabase recusou a configuração de login (${response.status}): ${await response.text()}`);
   }
