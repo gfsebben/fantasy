@@ -128,7 +128,11 @@ export async function isAppleSignInAvailable(): Promise<boolean> {
 export async function sendEmailCode(email: string) {
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim().toLowerCase(),
-    options: { shouldCreateUser: true },
+    options: {
+      shouldCreateUser: true,
+      // Se o e-mail vier com link (sem o código), ele volta para este mesmo site.
+      ...(Platform.OS === 'web' && typeof window !== 'undefined' ? { emailRedirectTo: window.location.origin } : {}),
+    },
   });
   if (error) throw error;
 }

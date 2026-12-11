@@ -270,7 +270,9 @@ function deployWeb(ref: string, webUrl: string, devDomain: string) {
 
   step('Publicando no EAS Hosting');
   run('npx', ['eas-cli@latest', 'deploy', '--prod', '--non-interactive', '--dev-domain', devDomain]);
-  console.log(`\n✔ Versão web no ar: ${webUrl}`);
+  console.log(`\n✔ Versão web publicada. Endereço fixo: ${webUrl}`);
+  console.log('  O CDN do EAS guarda as páginas por até 1 hora: o endereço fixo pode mostrar a versão anterior');
+  console.log('  nesse intervalo. Para conferir na hora, use o "Deployment URL" mostrado acima.');
 }
 
 async function main() {
