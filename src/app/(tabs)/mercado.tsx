@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -15,7 +15,7 @@ import { AVAILABILITY_FILTERS, availabilityRank, type Availability } from '@/dom
 import { fixtureLabel, type ClubFixture } from '@/domain/fixtures';
 import { formatGinga, formatNumber, formatVariation } from '@/domain/format';
 import { POSITIONS, type Position } from '@/domain/formations';
-import { draftCost, POSITION_NAMES } from '@/domain/lineup-draft';
+import { draftCost, openSlots, POSITION_NAMES } from '@/domain/lineup-draft';
 import { friendlyError } from '@/lib/errors';
 import { useGameState } from '@/lib/game-state';
 import { useLineupStore } from '@/lib/lineup-store';
@@ -86,16 +86,33 @@ export default function MarketScreen() {
   // Os filtros de status só aparecem quando a rodada já tem alguma informação.
   const hasAvailability = useMemo(() => store.marketList.some((m) => m.availability != null), [store.marketList]);
 
+  // Veio do campinho: depois de preencher a vaga (ou todas as vagas da posição), volta para a escalação.
+  const fromLineup = Boolean(params.posicao);
+  function backToLineup() {
+    router.setParams({ posicao: undefined, destino: undefined });
+    setPosition(null);
+    setToBench(false);
+    setFeedback(null);
+    router.navigate('/escalacao');
+  }
+
   function hire(m: MarketPlayer) {
     const name = m.display_name;
     if (toBench) {
       const err = store.setBench(m.player_id);
+      if (!err && fromLineup) return backToLineup();
       setFeedback(err ? { text: err, tone: 'error' } : { text: `${name} foi para o banco.`, tone: 'ok' });
       return;
     }
+    const lastSlot = openSlots(store.draft, store.players)[m.position] === 1;
     const err = store.addStarter(m.player_id);
     if (!err) {
-      setFeedback({ text: `${name} escalado.`, tone: 'ok' });
+      if (fromLineup && lastSlot) return backToLineup();
+      const left = openSlots(store.draft, store.players)[m.position] - 1;
+      setFeedback({
+        text: fromLineup && left > 0 ? `${name} escalado. Falta${left > 1 ? 'm' : ''} ${left}.` : `${name} escalado.`,
+        tone: 'ok',
+      });
       return;
     }
     // Sem vaga de titular: oferece o banco (técnico não tem banco).
