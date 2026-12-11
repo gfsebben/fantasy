@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,6 +9,7 @@ import { Loading } from '@/components/Loading';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { GameStateProvider, useGameState } from '@/lib/game-state';
 import { LineupStoreProvider } from '@/lib/lineup-store';
+import { usePendingInviteRedirect } from '@/lib/pending-invite';
 import { colors, fontAssets } from '@/theme/theme';
 
 export default function RootLayout() {
@@ -42,6 +44,24 @@ function RootNavigator() {
   const signedIn = session !== null;
   const hasTeam = Boolean(state?.team);
 
+  // Convite aberto antes do login ou antes de criar o time: retoma quando estiver pronto.
+  usePendingInviteRedirect(signedIn && hasTeam);
+
+  // Link aberto direto numa tela logada (ex.: /liga/12) com o app ainda carregando a sessão:
+  // as telas protegidas só montam depois, então voltamos ao endereço pedido quando dá.
+  const pathname = usePathname();
+  const initialPath = useRef<string | null>(null);
+  if (initialPath.current === null) initialPath.current = pathname;
+  const ready = !initializing && !(signedIn && loading && !state);
+  useEffect(() => {
+    const target = initialPath.current;
+    if (!ready || !signedIn || !hasTeam || !target) return;
+    initialPath.current = '';
+    if (target !== '/' && !target.startsWith('/entrar') && !target.startsWith('/codigo') && target !== pathname) {
+      router.replace(target as never);
+    }
+  }, [ready, signedIn, hasTeam, pathname]);
+
   if (initializing || (signedIn && loading && !state)) {
     return <Loading />;
   }
@@ -62,9 +82,13 @@ function RootNavigator() {
       {/* Logado e com time */}
       <Stack.Protected guard={signedIn && hasTeam}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="liga/[id]" />
+        <Stack.Screen name="liga/nova" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="ranking" />
       </Stack.Protected>
 
-      {/* Aberta: política de privacidade (a loja exige acesso sem login) */}
+      {/* Abertas: link de convite e política de privacidade (a loja exige acesso sem login) */}
+      <Stack.Screen name="convite/[codigo]" />
       <Stack.Screen name="privacidade" />
     </Stack>
   );
