@@ -1,5 +1,6 @@
 // Formatos que o app lê do banco (Supabase). Espelham as migrações em supabase/migrations.
 
+import type { Availability, AvailabilitySource } from '@/domain/availability';
 import type { Formation, Position } from '@/domain/formations';
 
 export type RoundStatus = 'scheduled' | 'market_open' | 'market_closed' | 'consolidated';
@@ -45,6 +46,11 @@ export type MarketPlayer = {
   variation: number;
   games: number;
   average: number | null;
+  /** Provável, reserva, machucado ou suspenso; nulo = sem informação. */
+  availability: Availability | null;
+  availability_source: AvailabilitySource | null;
+  availability_reason: string | null;
+  availability_return: string | null;
 };
 
 export type SavedLineup = {
