@@ -27,7 +27,7 @@ export default function CreateTeamScreen() {
   useEffect(() => {
     void supabase
       .from('clubs')
-      .select('id, code, name, short_name, primary_color, secondary_color')
+      .select('id, code, name, short_name, primary_color, secondary_color, logo_url')
       .order('short_name')
       .then(({ data }) => setClubs((data ?? []) as Club[]));
   }, []);
@@ -105,7 +105,7 @@ export default function CreateTeamScreen() {
                 onPress={() => setClubId(selected ? null : c.id)}
                 style={[styles.club, selected && styles.clubSelected]}
               >
-                <ClubBadge code={c.code} primary={c.primary_color} secondary={c.secondary_color} size={34} />
+                <ClubBadge code={c.code} primary={c.primary_color} secondary={c.secondary_color} logoUrl={c.logo_url} size={34} />
                 <Text style={styles.clubName} numberOfLines={1}>
                   {c.short_name}
                 </Text>

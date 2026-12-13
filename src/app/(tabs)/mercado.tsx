@@ -5,7 +5,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View 
 import { AvailabilityBadge } from '@/components/AvailabilityBadge';
 import { BrandHeader } from '@/components/BrandHeader';
 import { Chip } from '@/components/Chip';
-import { ClubBadge } from '@/components/ClubBadge';
+import { PlayerAvatar } from '@/components/ClubBadge';
 import { FeedbackBar, type Feedback } from '@/components/FeedbackBar';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
@@ -333,7 +333,13 @@ function PlayerRow({
   const avg = player.average === null ? 'sem média' : `média ${formatNumber(Number(player.average), 1)}`;
   return (
     <View style={styles.row}>
-      <ClubBadge code={player.club_code} primary={player.club_primary_color} secondary={player.club_secondary_color} />
+      <PlayerAvatar
+        photoUrl={player.player_photo_url}
+        code={player.club_code}
+        primary={player.club_primary_color}
+        secondary={player.club_secondary_color}
+        logoUrl={player.club_logo_url}
+      />
       <View style={styles.info}>
         <View style={styles.nameRow}>
           <Text style={styles.name} numberOfLines={1}>

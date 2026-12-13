@@ -11,7 +11,7 @@ Um fantasy game da Série A do Brasileirão para receber os cartoleiros órfãos
 - **Lançamento:** divulgação regional (Paraná), depois nacional. O produto em si é nacional desde o início.
 - **Sem dinheiro no lançamento:** nada de inscrição paga, prêmio ou aposta. Ver seção 9 (ligas pagas no futuro).
 - **Marca própria:** nunca usar "Cartola", "cartoletas", Gato Mestre nem nada da identidade da Globo, inclusive em código, textos, ícones e assets.
-- **Imagens:** sem fotos de jogadores nem escudos oficiais no lançamento (direito de imagem). Usar nomes, siglas e cores dos clubes.
+- **Imagens:** o app mostra os escudos dos clubes e as fotos dos jogadores da Sportmonks (`clubs.logo_url`, `players.photo_url`), decisão do Gabriel em 13/12/2026 aceitando o risco de direito de imagem: se houver notificação, ele negocia a licença ou voltamos ao genérico. A chave `app_settings.show_official_images` (Perfil › Administração) desliga tudo na hora; sem imagem ou com a chave desligada, o app usa sigla + cor do clube.
 
 ### Escopo do MVP (obrigatório para 27/01)
 
