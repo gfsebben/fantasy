@@ -86,9 +86,14 @@ export default function HomeScreen() {
           ) : status?.marketOpen ? (
             <>
               <Text style={styles.title}>
-                {lineup.hasSaved && !lineup.dirty ? 'Time escalado' : 'Escale seu time'}
+                {lineup.hasSaved && !lineup.dirty ? 'Time escalado' : lineup.carriedOver ? 'Não escalado' : 'Escale seu time'}
               </Text>
               <Text style={styles.text}>{status.detail}</Text>
+              {lineup.carriedOver ? (
+                <Text style={[styles.text, styles.warn]}>
+                  Seu time da rodada anterior está carregado. Se você não salvar outro, ele joga assim nesta rodada.
+                </Text>
+              ) : null}
               {lineup.hasSaved && lineup.dirty ? (
                 <Text style={[styles.text, styles.warn]}>Há mudanças não salvas na escalação.</Text>
               ) : null}
