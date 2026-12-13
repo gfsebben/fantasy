@@ -7,6 +7,8 @@
 //   - clubs.code, short_name e cores (um admin pode ajustar a sigla);
 //   - players.position quando position_source = 'admin' (seção 4);
 //   - matches.stats_status, finished_at e consolidated_at (são da rotina de pontuação).
+// Escudo e foto (logo_url, photo_url) acompanham a Sportmonks, mas uma resposta sem imagem
+// não apaga a que já está gravada.
 
 import {
   clubFields,
@@ -78,14 +80,14 @@ export async function importSeason(db: ImportDb, bundle: SeasonBundle, opts: Imp
   if (rounds.length) await db.upsert('rounds', rounds, 'season_id,number');
 
   // 3. Clubes (chave: sportmonks_team_id). Sigla só no primeiro insert.
-  const existingClubs = await db.selectAll('clubs', 'sportmonks_team_id,code,short_name');
+  const existingClubs = await db.selectAll('clubs', 'sportmonks_team_id,code,short_name,logo_url');
   const clubBySm = new Map(existingClubs.map((c) => [num(c.sportmonks_team_id), c]));
   const taken = new Set(existingClubs.map((c) => String(c.code)));
   const clubRows = bundle.teams.map((team) => {
     const prev = clubBySm.get(team.id);
     const fields = clubFields(team);
     return prev
-      ? { ...fields, code: prev.code, short_name: prev.short_name }
+      ? { ...fields, code: prev.code, short_name: prev.short_name, logo_url: fields.logo_url ?? prev.logo_url ?? null }
       : { ...fields, code: pickClubCode(team, taken) };
   });
   if (clubRows.length) await db.upsert('clubs', clubRows, 'sportmonks_team_id');
@@ -106,7 +108,7 @@ export async function importSeason(db: ImportDb, bundle: SeasonBundle, opts: Imp
     'players',
     'sportmonks_player_id',
     [...unique.keys()],
-    'sportmonks_player_id,club_id,is_active,position,position_source',
+    'sportmonks_player_id,club_id,is_active,position,position_source,photo_url',
   );
   const playerBySm = new Map(existingPlayers.map((p) => [num(p.sportmonks_player_id), p]));
   const playerRows: Row[] = [];
@@ -124,6 +126,7 @@ export async function importSeason(db: ImportDb, bundle: SeasonBundle, opts: Imp
       position_source: adminPosition ? 'admin' : 'sportmonks',
       club_id: takeRoster ? clubId.get(p.sportmonks_team_id) : prev.club_id,
       is_active: takeRoster ? p.in_squad : prev.is_active,
+      photo_url: p.photo_url ?? prev?.photo_url ?? null,
     });
   }
   if (playerRows.length) await db.upsert('players', playerRows, 'sportmonks_player_id');
@@ -153,7 +156,7 @@ export async function importSeason(db: ImportDb, bundle: SeasonBundle, opts: Imp
 
   // 5. Técnicos (players com position TEC, chave sportmonks_coach_id).
   const coaches = headCoaches(bundle.teams, opts.today);
-  const existingCoaches = await db.selectIn('players', 'sportmonks_coach_id', coaches.map((c) => c.sportmonks_coach_id), 'sportmonks_coach_id,club_id,is_active');
+  const existingCoaches = await db.selectIn('players', 'sportmonks_coach_id', coaches.map((c) => c.sportmonks_coach_id), 'sportmonks_coach_id,club_id,is_active,photo_url');
   const coachBySm = new Map(existingCoaches.map((c) => [num(c.sportmonks_coach_id), c]));
   const coachRows = coaches
     .filter((c) => clubId.has(c.sportmonks_team_id))
@@ -168,6 +171,7 @@ export async function importSeason(db: ImportDb, bundle: SeasonBundle, opts: Imp
         position_source: 'sportmonks',
         club_id: takeRoster ? clubId.get(c.sportmonks_team_id) : prev.club_id,
         is_active: takeRoster ? true : prev.is_active,
+        photo_url: c.photo_url ?? prev?.photo_url ?? null,
       };
     });
   if (coachRows.length) await db.upsert('players', coachRows, 'sportmonks_coach_id');

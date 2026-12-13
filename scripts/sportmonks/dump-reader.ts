@@ -47,7 +47,7 @@ export function bundleFromFixtures(dir: string): SeasonBundle {
   const teams = new Map<number, SmTeam>();
   for (const f of fixtures) {
     if (f.round) rounds.set(f.round.id, { id: f.round.id, name: f.round.name });
-    for (const p of f.participants ?? []) teams.set(p.id, { id: p.id, name: p.name, short_code: p.short_code });
+    for (const p of f.participants ?? []) teams.set(p.id, { id: p.id, name: p.name, short_code: p.short_code, image_path: p.image_path });
   }
   return {
     season: { id: fixtures[0]!.season_id, league_id: 648, name: '2026', rounds: [...rounds.values()] },

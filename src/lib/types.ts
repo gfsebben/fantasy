@@ -19,6 +19,8 @@ export type GameState = {
   } | null;
   profile: { display_name: string; favorite_club_id: number | null } | null;
   team: { id: number; name: string; balance: number } | null;
+  /** Ausente em bancos sem a migração 20261213100000_official_images. */
+  settings?: { show_official_images: boolean };
 };
 
 export type Club = {
@@ -28,6 +30,7 @@ export type Club = {
   short_name: string;
   primary_color: string | null;
   secondary_color: string | null;
+  logo_url?: string | null;
 };
 
 /** Linha da visão public.market_players. */
@@ -51,6 +54,9 @@ export type MarketPlayer = {
   availability_source: AvailabilitySource | null;
   availability_reason: string | null;
   availability_return: string | null;
+  /** Foto e escudo da Sportmonks; nulos = sigla + cor. */
+  player_photo_url?: string | null;
+  club_logo_url?: string | null;
 };
 
 export type SavedLineup = {

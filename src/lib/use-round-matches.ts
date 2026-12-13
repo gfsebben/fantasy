@@ -6,7 +6,7 @@ import { supabase } from './supabase';
 
 const SELECT =
   'id, status, kickoff_at, home_club_id, away_club_id, home_score, away_score, ' +
-  'home:clubs!matches_home_club_id_fkey(code, short_name), away:clubs!matches_away_club_id_fkey(code, short_name)';
+  'home:clubs!matches_home_club_id_fkey(code, short_name, logo_url), away:clubs!matches_away_club_id_fkey(code, short_name, logo_url)';
 
 /** Jogos de uma rodada, em ordem de horário, e o jogo de cada clube. */
 export function useRoundMatches(roundId: number | null | undefined) {

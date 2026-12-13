@@ -42,6 +42,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.importer.json",
     "import:dump": "node scripts/sportmonks/load-dump.ts",
+    "images:backfill": "tsx scripts/sportmonks/backfill-images.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:start": "supabase start",

@@ -103,3 +103,12 @@ Rodar:
 - Dump no banco local: `npm run import:dump -- --dry-run` (só confere, em memória) ou, com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` do `supabase start`, `npm run import:dump`.
 
 Fica para o motor de pontuação: `match_player_stats` a partir de `lineups.details` (o dump já tem tudo).
+
+## Escudos e fotos (13/12/2026)
+
+- O importador grava `clubs.logo_url` (team `image_path`) e `players.photo_url` (player/coach `image_path`).
+  O placeholder genérico da Sportmonks (`.../placeholder.png`) vira nulo. Uma resposta sem imagem não apaga a gravada.
+- O app aponta direto para o CDN da Sportmonks. Sem imagem, ou com `app_settings.show_official_images = false`
+  (Perfil › Administração, só admin), mostra a sigla + cor.
+- Banco já montado (ambiente de testes): `npm run images:backfill -- --dir C:\Fantasy\data\sportmonks\648_26763`
+  com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no ambiente (`--dry-run` só conta). Só atualiza as imagens.
