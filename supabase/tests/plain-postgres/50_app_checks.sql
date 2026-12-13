@@ -156,6 +156,15 @@ select pg_temp.check((select count(*) = 12 from public.lineup_players lp join pu
   'jogador sem preço fica de fora da cópia');
 select pg_temp.check((select captain_player_id is null and luxury_reserve_player_id = 16 from public.lineups where round_id = 2), 'capitão sem preço vira nulo');
 select pg_temp.check(private.carry_over_lineups(2) = 0, 'cópia é idempotente');
+select pg_temp.check((select carried_over from public.lineups where round_id = 2), 'cópia marcada como não escalada pelo usuário');
+select pg_temp.check((select not carried_over from public.lineups where round_id = 1), 'escalação salva pelo usuário não é cópia');
+begin;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select pg_temp.check(public.save_lineup(2, '4-3-3', array[1,3,4,6,7,9,10,11,14,15,16,17], '{}', 9) is not null,
+  'salva por cima da cópia');
+commit;
+reset role;
+select pg_temp.check((select not carried_over from public.lineups where round_id = 2), 'salvar tira a marca de cópia');
 
 -- Ligas
 begin;

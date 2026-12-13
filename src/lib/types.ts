@@ -59,5 +59,7 @@ export type SavedLineup = {
   formation: Formation;
   captain_player_id: number | null;
   luxury_reserve_player_id: number | null;
+  /** Copiada da rodada anterior pelo servidor e ainda não salva pelo usuário. */
+  carried_over?: boolean;
   lineup_players: { player_id: number; slot: 'starter' | 'bench' }[];
 };

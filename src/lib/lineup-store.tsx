@@ -7,6 +7,7 @@ import {
   DEFAULT_LINEUP_CONFIG,
   emptyDraft,
   removePlayer,
+  sellAll,
   setBench,
   setCaptain,
   toggleLuxury,
@@ -36,13 +37,18 @@ type LineupStoreValue = {
   config: LineupConfig;
   /** Escalação salva no servidor difere do rascunho? */
   dirty: boolean;
+  /** O usuário salvou a escalação desta rodada (a cópia automática da rodada anterior não conta). */
   hasSaved: boolean;
+  /** A rodada começou com a cópia automática do time anterior e o usuário ainda não salvou. */
+  carriedOver: boolean;
   issues: string[];
   reload: () => Promise<void>;
   /** As ações retornam a mensagem de erro, ou null se deu certo. */
   addStarter: (playerId: number) => string | null;
   setBench: (playerId: number) => string | null;
   remove: (playerId: number) => void;
+  /** Vende o time inteiro (só no rascunho: a escalação salva vale até salvar outra). */
+  sellAll: () => void;
   setCaptain: (playerId: number) => string | null;
   toggleLuxury: (playerId: number) => string | null;
   changeFormation: (formation: Formation) => LineupPlayer[];
@@ -73,7 +79,7 @@ function fromSaved(saved: SavedLineup): Draft {
   };
 }
 
-const LINEUP_SELECT = 'id, round_id, formation, captain_player_id, luxury_reserve_player_id, lineup_players(player_id, slot)';
+const LINEUP_SELECT = 'id, round_id, formation, carried_over, captain_player_id, luxury_reserve_player_id, lineup_players(player_id, slot)';
 
 export function LineupStoreProvider({ children }: { children: ReactNode }) {
   const { state, refresh: refreshGame } = useGameState();
@@ -86,6 +92,7 @@ export function LineupStoreProvider({ children }: { children: ReactNode }) {
   const [marketList, setMarketList] = useState<MarketPlayer[]>([]);
   const [config, setConfig] = useState<LineupConfig>(DEFAULT_LINEUP_CONFIG);
   const [saved, setSaved] = useState<Draft | null>(null);
+  const [carriedOver, setCarriedOver] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
 
   const reload = useCallback(async () => {
@@ -121,8 +128,10 @@ export function LineupStoreProvider({ children }: { children: ReactNode }) {
       benchCosts: cfg.bench_costs ?? DEFAULT_LINEUP_CONFIG.benchCosts,
       benchPriceCap: cfg.bench_price_cap ?? DEFAULT_LINEUP_CONFIG.benchPriceCap,
     });
-    const currentDraft = current.data ? fromSaved(current.data as unknown as SavedLineup) : null;
+    const currentLineup = (current.data ?? null) as unknown as SavedLineup | null;
+    const currentDraft = currentLineup ? fromSaved(currentLineup) : null;
     setSaved(currentDraft);
+    setCarriedOver(currentLineup?.carried_over === true);
     const start =
       currentDraft ?? (previous.data ? fromSaved(previous.data as unknown as SavedLineup) : emptyDraft());
     setDraft(start);
@@ -178,7 +187,8 @@ export function LineupStoreProvider({ children }: { children: ReactNode }) {
     draft,
     config,
     dirty: saved ? !sameDraft(saved, draft) : draft.starters.length > 0,
-    hasSaved: saved !== null,
+    hasSaved: saved !== null && !carriedOver,
+    carriedOver: saved !== null && carriedOver,
     issues,
     reload,
     // Não deixa contratar além do patrimônio: melhor avisar na hora do que no fim da escalação.
@@ -195,6 +205,7 @@ export function LineupStoreProvider({ children }: { children: ReactNode }) {
         : 'Jogador indisponível nesta rodada.';
     },
     remove: (id) => setDraft((d) => removePlayer(d, id)),
+    sellAll: () => setDraft((d) => sellAll(d)),
     setCaptain: (id) => {
       const p = players.get(id);
       return p ? apply((d) => setCaptain(d, p)) : 'Jogador indisponível nesta rodada.';
@@ -210,6 +221,7 @@ export function LineupStoreProvider({ children }: { children: ReactNode }) {
       const { error: rpcError } = await supabase.rpc('save_lineup', toSaveLineupArgs(draft, roundId));
       if (rpcError) throw rpcError;
       setSaved(draft);
+      setCarriedOver(false);
       void refreshGame();
     },
     discard: () => setDraft(saved ?? emptyDraft(draft.formation)),

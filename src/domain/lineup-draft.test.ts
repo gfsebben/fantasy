@@ -9,6 +9,7 @@ import {
   emptyDraft,
   openSlots,
   removePlayer,
+  sellAll,
   setBench,
   setCaptain,
   toggleLuxury,
@@ -206,5 +207,26 @@ describe('saldo na hora de contratar', () => {
     const r = withinBudget(d, addStarter(d, P(16), players), P(16), players, 0);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain('Sem vaga');
+  });
+});
+
+describe('vender o time inteiro', () => {
+  it('esvazia titulares, técnico, banco, capitão e luxo, e mantém a formação', () => {
+    let d = build([1, 3, 4, 6, 7, 9, 10, 11, 13, 14, 15, 17], '4-3-3');
+    let r = setBench(d, P(2), players);
+    if (!r.ok) throw new Error(r.error);
+    d = r.draft;
+    r = setCaptain(d, P(13));
+    if (!r.ok) throw new Error(r.error);
+    r = toggleLuxury(r.draft, 2);
+    if (!r.ok) throw new Error(r.error);
+    expect(draftCost(r.draft, players)).toBeGreaterThan(0);
+    const sold = sellAll(r.draft);
+    expect(sold).toEqual(emptyDraft('4-3-3'));
+    expect(draftCost(sold, players)).toBe(0);
+  });
+
+  it('mantém outra formação escolhida', () => {
+    expect(sellAll(build([1, 13], '3-5-2')).formation).toBe('3-5-2');
   });
 });

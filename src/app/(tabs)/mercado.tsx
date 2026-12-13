@@ -11,6 +11,7 @@ import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Notice } from '@/components/Notice';
 import { RoundMatches } from '@/components/RoundMatches';
+import { Sheet } from '@/components/Sheet';
 import { AVAILABILITY_FILTERS, availabilityRank, type Availability } from '@/domain/availability';
 import { fixtureLabel, type ClubFixture } from '@/domain/fixtures';
 import { formatGinga, formatNumber, formatVariation } from '@/domain/format';
@@ -50,6 +51,7 @@ export default function MarketScreen() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [showMatches, setShowMatches] = useState(false);
+  const [confirmSell, setConfirmSell] = useState(false);
   const roundMatches = useRoundMatches(state?.round?.id);
 
   // Vindo da escalação (vaga vazia): filtra a posição e escolhe titular ou banco.
@@ -132,6 +134,17 @@ export default function MarketScreen() {
     });
   }
 
+  const ownedCount = store.draft.starters.length + store.draft.bench.length;
+
+  function sellTeam() {
+    const refund = cost;
+    store.sellAll();
+    setFeedback({
+      text: `Time vendido: ${formatGinga(refund)} de volta ao saldo. Monte o novo time e salve na escalação.`,
+      tone: 'ok',
+    });
+  }
+
   async function onRefresh() {
     setRefreshing(true);
     await Promise.all([store.reload(), roundMatches.reload()]);
@@ -208,6 +221,16 @@ export default function MarketScreen() {
             {list.length} {list.length === 1 ? 'jogador' : 'jogadores'}
             {toBench ? ' · escolhendo reserva' : ''}
           </Text>
+          {marketOpen && ownedCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Vender o time inteiro: ${ownedCount} jogadores, ${formatGinga(cost)}`}
+              hitSlop={10}
+              onPress={() => setConfirmSell(true)}
+            >
+              <Text style={styles.sellAll}>Vender time</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Ordenar: ${sortLabel}. Toque para mudar.`}
@@ -273,6 +296,16 @@ export default function MarketScreen() {
           )}
         />
       )}
+      <Sheet
+        visible={confirmSell}
+        title="Vender o time inteiro?"
+        subtitle={`Saem os ${ownedCount} jogadores (titulares, técnico e banco) e ${formatGinga(cost)} voltam ao saldo, pelos preços desta rodada. A escalação salva continua valendo até você salvar a nova.`}
+        actions={[
+          { label: 'Vender time', tone: 'danger', onPress: sellTeam },
+          { label: 'Cancelar', onPress: () => {} },
+        ]}
+        onClose={() => setConfirmSell(false)}
+      />
       <FeedbackBar feedback={feedback} onClose={() => setFeedback(null)} />
     </View>
   );
@@ -373,6 +406,7 @@ const styles = StyleSheet.create({
   matchesToggleText: { ...typography.caption, fontFamily: fonts.bodySemi, color: colors.brand },
   fixture: { ...typography.caption, color: colors.text },
   sort: { ...typography.caption, fontFamily: fonts.bodyBold, color: colors.brand },
+  sellAll: { ...typography.caption, fontFamily: fonts.bodyBold, color: colors.priceDown },
   pad: { padding: spacing.lg },
   empty: { ...typography.body, color: colors.textMuted, textAlign: 'center', padding: spacing.xxl },
   row: {

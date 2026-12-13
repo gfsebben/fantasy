@@ -272,6 +272,12 @@ export default function LineupScreen() {
           </>
         ) : null}
         {store.error ? <Notice tone="error" text={friendlyError(store.error)} /> : null}
+        {marketOpen && store.carriedOver ? (
+          <Notice
+            tone="highlight"
+            text="Você ainda não escalou nesta rodada. Este é o time da rodada anterior: se não salvar outro, ele joga assim."
+          />
+        ) : null}
         {marketOpen && availabilityAlert ? <Notice tone="highlight" text={availabilityAlert} /> : null}
 
         <View style={styles.pitch}>
@@ -379,6 +385,29 @@ export default function LineupScreen() {
             />
             {store.dirty && store.hasSaved ? (
               <Button title="Desfazer mudanças" variant="ghost" onPress={store.discard} />
+            ) : null}
+            {store.draft.starters.length + store.draft.bench.length > 0 ? (
+              <Button
+                title="Vender time"
+                variant="ghost"
+                onPress={() =>
+                  setSheet({
+                    title: 'Vender o time inteiro?',
+                    subtitle: `Saem titulares, técnico e banco, e ${formatGinga(cost)} voltam ao saldo, pelos preços desta rodada. A escalação salva continua valendo até você salvar a nova.`,
+                    actions: [
+                      {
+                        label: 'Vender time',
+                        tone: 'danger',
+                        onPress: () => {
+                          store.sellAll();
+                          setFeedback({ text: `Time vendido: ${formatGinga(cost)} de volta ao saldo.`, tone: 'ok' });
+                        },
+                      },
+                      { label: 'Cancelar', onPress: () => {} },
+                    ],
+                  })
+                }
+              />
             ) : null}
           </View>
         ) : null}

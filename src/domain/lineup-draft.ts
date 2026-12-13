@@ -144,6 +144,14 @@ export function removePlayer(draft: Draft, playerId: number): Draft {
 }
 
 /**
+ * Vende o time inteiro: tira titulares, técnico e banco de uma vez (capitão e luxo também).
+ * Mantém a formação. O saldo volta sozinho, porque ele é o patrimônio menos o custo do rascunho.
+ */
+export function sellAll(draft: Draft): Draft {
+  return emptyDraft(draft.formation);
+}
+
+/**
  * Troca a formação. Quem não cabe mais sai do time (os últimos escalados da posição).
  * Retorna quem saiu, para avisar o usuário.
  */
