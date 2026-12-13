@@ -1,5 +1,4 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/BrandHeader';
@@ -12,9 +11,10 @@ import type { Position } from '@/domain/formations';
 import { POSITION_NAMES } from '@/domain/lineup-draft';
 import { useGameState } from '@/lib/game-state';
 import { supabase } from '@/lib/supabase';
+import { updatedLabel, useLiveRefresh } from '@/lib/use-live-refresh';
 import { colors, fonts, radii, spacing, typography } from '@/theme/theme';
 
-// Rodada ao vivo: parcial do time, quem entrou do banco e placares. Atualiza sozinha a cada minuto.
+// Rodada ao vivo: parcial do time, quem entrou do banco e placares. Atualiza sozinha a cada 30 s.
 
 type Entry = {
   player_id: number;
@@ -39,7 +39,6 @@ type Match = {
   away: { code: string; short_name: string } | null;
 };
 
-const REFRESH_MS = 60_000;
 const ORDER: Position[] = ['GOL', 'LAT', 'ZAG', 'MEI', 'ATA', 'TEC'];
 
 export default function LiveRoundScreen() {
@@ -50,9 +49,6 @@ export default function LiveRoundScreen() {
   const [players, setPlayers] = useState<Map<number, PlayerInfo>>(new Map());
   const [matches, setMatches] = useState<Match[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const [focused, setFocused] = useState(false);
 
   const load = useCallback(async () => {
     if (!round || !teamId) return;
@@ -72,23 +68,12 @@ export default function LiveRoundScreen() {
       const p = await supabase.from('players').select('id, display_name, clubs(code, primary_color, secondary_color)').in('id', ids);
       setPlayers(new Map(((p.data ?? []) as unknown as PlayerInfo[]).map((x) => [x.id, x])));
     }
-    setUpdatedAt(new Date());
     setLoaded(true);
   }, [round, teamId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      void load();
-      return () => setFocused(false);
-    }, [load]),
-  );
-
-  useEffect(() => {
-    if (!focused || score?.status === 'final') return;
-    const id = setInterval(() => void load(), REFRESH_MS);
-    return () => clearInterval(id);
-  }, [focused, load, score?.status]);
+  // Atualiza sozinho enquanto a rodada não estiver consolidada (mercado fechado, jogos rolando ou parcial).
+  const live = round?.status === 'market_closed' && score?.status !== 'final';
+  const { refreshing, onRefresh, updatedAt } = useLiveRefresh(load, live);
 
   if (!loaded && round && teamId) return <Loading label="Buscando as parciais" />;
 
@@ -96,7 +81,7 @@ export default function LiveRoundScreen() {
     (a, b) => ORDER.indexOf(a.position) - ORDER.indexOf(b.position) || b.points - a.points,
   );
   const counted = entries;
-  const live = matches.some((m) => m.status === 'live');
+  const playing = matches.some((m) => m.status === 'live');
 
   return (
     <View style={styles.flex}>
@@ -104,7 +89,7 @@ export default function LiveRoundScreen() {
         title={round ? `Rodada ${round.number}` : 'Rodada'}
         subtitle={state?.team?.name}
         back
-        right={<Chip label={score?.status === 'final' ? 'Final' : live ? 'Ao vivo' : 'Parcial'} tone="accent" />}
+        right={<Chip label={score?.status === 'final' ? 'Final' : playing ? 'Ao vivo' : 'Parcial'} tone="accent" />}
         stats={[
           { label: score?.status === 'final' ? 'Pontos' : 'Parcial', value: score ? formatPoints(score.points) : '—' },
           { label: 'Jogos', value: `${matches.filter((m) => m.status === 'finished').length}/${matches.length}` },
@@ -115,11 +100,7 @@ export default function LiveRoundScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await load();
-              setRefreshing(false);
-            }}
+            onRefresh={onRefresh}
             tintColor={colors.brand}
           />
         }
@@ -195,12 +176,7 @@ export default function LiveRoundScreen() {
             ))
           )}
         </View>
-        {updatedAt ? (
-          <Text style={styles.updated}>
-            Atualizado às {String(updatedAt.getHours()).padStart(2, '0')}h{String(updatedAt.getMinutes()).padStart(2, '0')}
-            {score?.status !== 'final' ? ' · atualiza sozinho a cada minuto' : ''}
-          </Text>
-        ) : null}
+        {updatedAt ? <Text style={styles.updated}>{updatedLabel(updatedAt, live)}</Text> : null}
       </ScrollView>
     </View>
   );

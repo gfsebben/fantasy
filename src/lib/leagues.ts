@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { RankingPeriod } from '@/domain/ranking-periods';
 
 export type LeagueRankingRow = {
   league_id: number;
@@ -47,4 +48,52 @@ export function leagueInitials(name: string): string {
     .filter(Boolean);
   const letters = (words.length ? words : [name]).map((w) => w[0]!.toUpperCase());
   return letters.slice(0, 2).join('') || '?';
+}
+
+/** Linha do ranking da liga num período (função league_ranking_period). */
+export type LeaguePeriodRow = {
+  team_id: number;
+  team_name: string;
+  user_id: string;
+  display_name: string | null;
+  from_round_number: number | null;
+  /** Pontos no período. Na "Última rodada", nulo = o time não pontuou nela. */
+  points: number | null;
+  rounds_scored: number;
+  /** Parcial da rodada em andamento (nulo sem rodada ao vivo). */
+  live_points: number | null;
+  rank: number;
+  round_number: number | null;
+  round_live: boolean;
+};
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+export async function fetchLeagueRanking(leagueId: number, period: RankingPeriod, month: string | null): Promise<LeaguePeriodRow[]> {
+  const { data, error } = await supabase.rpc('league_ranking_period', {
+    p_league_id: leagueId,
+    p_period: period,
+    p_month: period === 'month' ? month : null,
+  });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    team_id: Number(r.team_id),
+    team_name: String(r.team_name),
+    user_id: String(r.user_id),
+    display_name: (r.display_name as string | null) ?? null,
+    from_round_number: num(r.from_round_number),
+    points: num(r.points),
+    rounds_scored: Number(r.rounds_scored ?? 0),
+    live_points: num(r.live_points),
+    rank: Number(r.rank),
+    round_number: num(r.round_number),
+    round_live: Boolean(r.round_live),
+  }));
+}
+
+/** Meses com rodada consolidada na temporada da liga ("2027-02-01"), mais recente primeiro. */
+export async function fetchLeagueMonths(leagueId: number): Promise<string[]> {
+  const { data, error } = await supabase.rpc('league_ranking_months', { p_league_id: leagueId });
+  if (error) throw error;
+  return ((data ?? []) as unknown[]).map((m) => String(m).slice(0, 10));
 }

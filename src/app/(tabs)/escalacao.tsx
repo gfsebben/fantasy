@@ -1,6 +1,6 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { BrandHeader } from '@/components/BrandHeader';
@@ -22,6 +22,7 @@ import { useRoundMatches } from '@/lib/use-round-matches';
 import { useLineupStore, type LineupPlayer } from '@/lib/lineup-store';
 import { enablePush, getPushStatus } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
+import { useLiveRefresh } from '@/lib/use-live-refresh';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
 
@@ -56,11 +57,9 @@ export default function LineupScreen() {
     setPoints(new Map((data ?? []).map((r) => [r.player_id as number, Number(r.points)])));
   }, [marketOpen, roundId, store.draft.starters, store.draft.bench]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadPoints();
-    }, [loadPoints]),
-  );
+  // Rodada em andamento: os pontos de cada escalado atualizam sozinhos a cada 30 s (e puxando a tela).
+  const roundLive = !marketOpen && state?.round?.status === 'market_closed';
+  const live = useLiveRefresh(loadPoints, roundLive);
 
   if (store.loading && store.players.size === 0) return <Loading label="Carregando sua escalação" />;
 
@@ -262,7 +261,20 @@ export default function LineupScreen() {
           { label: 'Capitão', value: captain?.name ?? '—' },
         ]}
       />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        refreshControl={
+          !marketOpen ? (
+            <RefreshControl
+              refreshing={live.refreshing}
+              onRefresh={async () => {
+                await Promise.all([live.onRefresh(), store.reload()]);
+              }}
+              tintColor={colors.brand}
+            />
+          ) : undefined
+        }
+      >
         {!marketOpen && status ? (
           <>
             <Notice text={status.detail} />

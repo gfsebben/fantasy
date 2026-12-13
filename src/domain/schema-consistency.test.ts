@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AVAILABILITY_FILTERS } from './availability';
 import { FORMATIONS } from './formations';
 import { INITIAL_PRICE_CONFIG, VALUATION_CONFIG } from './game/season-rules';
+import { RANKING_PERIODS } from './ranking-periods';
 
 const migrationsDir = join(__dirname, '../../supabase/migrations');
 const allMigrations = readdirSync(migrationsDir)
@@ -14,6 +15,13 @@ const allMigrations = readdirSync(migrationsDir)
   .join('\n');
 
 describe('banco e código usam as mesmas regras', () => {
+  it('os filtros do ranking da liga são os períodos aceitos por league_ranking_period', () => {
+    const match = allMigrations.match(/if p_period not in \(([^)]*)\) then/);
+    expect(match).not.toBeNull();
+    const inDatabase = [...match![1]!.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(inDatabase).toEqual(RANKING_PERIODS.map((p) => p.id));
+  });
+
   it('a constraint de lineups.formation tem exatamente as formações do código', () => {
     const match = allMigrations.match(/formation text not null check \(formation in \(([^)]*)\)\)/);
     expect(match).not.toBeNull();
