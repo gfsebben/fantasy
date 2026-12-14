@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { monthChip, monthLabel, periodNote, periodRowSub, type PeriodRow } from './ranking-periods';
+import { monthChip, monthLabel, periodNote, periodRowSub, type PeriodRow, withLivePoints } from './ranking-periods';
 
 const base: PeriodRow = { points: 80, rounds_scored: 2, live_points: null, from_round_number: 1, round_number: null, round_live: false };
 
@@ -12,8 +12,8 @@ describe('ranking da liga por período', () => {
   });
 
   it('mostra a parcial ao vivo ao lado do total', () => {
-    expect(periodRowSub({ ...base, round_live: true, live_points: 12.3 }, 'season')).toBe('ao vivo +12,30');
-    expect(periodRowSub({ ...base, round_live: true, live_points: -1.5 }, 'first_half')).toBe('ao vivo −1,50');
+    expect(periodRowSub({ ...base, round_live: true, live_points: 12.3 }, 'season')).toBe('parcial +12,30');
+    expect(periodRowSub({ ...base, round_live: true, live_points: -1.5 }, 'first_half')).toBe('parcial −1,50');
   });
 
   it('sem jogo rolando, conta as rodadas e de quando o time entrou na liga', () => {
@@ -33,5 +33,39 @@ describe('ranking da liga por período', () => {
     expect(periodNote('round', true, 4)).toContain('Rodada 4 ao vivo');
     expect(periodNote('season', true, null)).toContain('parcial');
     expect(periodNote('season', false, null)).toBeNull();
+  });
+});
+
+describe('withLivePoints', () => {
+  const row = (team: number, points: number | null, live: number | null, rank: number) => ({
+    team: String(team),
+    points,
+    rounds_scored: 1,
+    live_points: live,
+    from_round_number: 1,
+    round_number: null,
+    round_live: live !== null,
+    rank,
+  });
+
+  it('soma a parcial e reordena durante a rodada', () => {
+    const out = withLivePoints([row(1, 50, 2, 1), row(2, 40, 20, 2), row(3, 0, null, 3)], 'season');
+    expect(out.map((r) => [r.team, r.shown_points, r.rank])).toEqual([
+      ['2', 60, 1],
+      ['1', 52, 2],
+      ['3', 0, 3],
+    ]);
+  });
+
+  it('empate divide a posição', () => {
+    const out = withLivePoints([row(1, 10, 5, 1), row(2, 15, 0, 2)], 'season');
+    expect(out.map((r) => r.rank)).toEqual([1, 1]);
+  });
+
+  it('sem rodada ao vivo ou na Última rodada, nada muda', () => {
+    const rows = [row(1, 50, null, 1), row(2, 40, null, 2)];
+    expect(withLivePoints(rows, 'season').map((r) => r.shown_points)).toEqual([50, 40]);
+    const roundRows = [row(1, 7, 7, 1)];
+    expect(withLivePoints(roundRows, 'round')[0]!.shown_points).toBe(7);
   });
 });

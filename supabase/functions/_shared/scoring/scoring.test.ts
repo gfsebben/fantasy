@@ -8,7 +8,7 @@ import { MemoryDb } from '../sportmonks/memory-db';
 import type { SmFixture } from '../sportmonks/types';
 import { ingestFixture } from './ingest';
 import { replaySource, runConsolidate, runLive, runReplayTick, sportmonksSource } from './jobs';
-import { REPLAY_ENTITY, replayFrame } from './replay';
+import { REPLAY_ENTITY, replayCount, replayFrame, replayOffset } from './replay';
 import { seedInitialPrices, updatePrices } from './prices';
 import { scoreRound } from './round';
 
@@ -335,6 +335,31 @@ describe('replay (ambiente de testes)', () => {
     expect(stat(half, 109, 52)).toBe(1);
     expect(half.lineups!.find((l) => l.player_id === 115)!.details).toEqual([]);
     expect(half.scores!.find((s) => s.participant_id === 100)!.score!.goals).toBe(1);
+  });
+
+  it('lance único aparece durante o jogo (não só no apito final) e nunca volta atrás', () => {
+    // 1 gol e 1 desarme: com o arredondamento para baixo, a parcial ficava em 0 até o fim.
+    const one = () => fixture(1002, 100, 200, STATE.FT, [1, 0], { 109: { MINUTES: 90, GOALS: 1, TACKLES: 1 } });
+    const steps = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.99].map((p) => replayFrame(one(), p));
+    const tackles = steps.map((f) => stat(f, 109, 78));
+    expect(tackles.some((v) => v === 1)).toBe(true);
+    expect(tackles).toEqual([...tackles].sort((a, b) => a - b));
+    // Placar acompanha os gols dos jogadores (os números do jogo batem com o placar final).
+    for (const f of steps) {
+      expect(f.scores!.find((s) => s.participant_id === 100)!.score!.goals).toBe(stat(f, 109, 52));
+    }
+  });
+
+  it('replayCount: proporcional com deslocamento fixo, completo no fim', () => {
+    expect(replayCount(4, 0.5, 0)).toBe(2);
+    expect(replayCount(1, 0.5, 0.6)).toBe(1);
+    expect(replayCount(1, 0.3, 0.6)).toBe(0);
+    expect(replayCount(3, 1, 0.99)).toBe(3);
+    expect(replayCount(3, 0.999, 0.99)).toBe(3);
+    const o = replayOffset(123, 78);
+    expect(o).toBe(replayOffset(123, 78));
+    expect(o).toBeGreaterThanOrEqual(0);
+    expect(o).toBeLessThan(1);
   });
 
   it('no fim, o payload completo; antes de começar, sem estatística', () => {

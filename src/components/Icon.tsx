@@ -22,7 +22,9 @@ export type IconName =
   | 'chevron-up'
   | 'chevron-down'
   | 'trophy'
-  | 'mail';
+  | 'mail'
+  | 'stats'
+  | 'sell';
 
 export function Icon({ name, size = 24, color = colors.text, strokeWidth = 2 }: {
   name: IconName;
@@ -91,6 +93,18 @@ export function Icon({ name, size = 24, color = colors.text, strokeWidth = 2 }: 
         <>
           <Rect x={3} y={5} width={18} height={14} rx={2} {...common} />
           <Path d="M3 7l9 6 9-6" {...common} />
+        </>
+      )}
+      {name === 'stats' && (
+        <>
+          <Path d="M4 20h16" {...common} />
+          <Path d="M7 16v-5M12 16V6M17 16v-8" {...common} />
+        </>
+      )}
+      {name === 'sell' && (
+        <>
+          <Path d="M3 12l9-9h8v8l-9 9z" {...common} />
+          <Circle cx={15.5} cy={8.5} r={1.5} {...common} />
         </>
       )}
     </Svg>

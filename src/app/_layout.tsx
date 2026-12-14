@@ -88,6 +88,8 @@ function RootNavigator() {
         <Stack.Screen name="liga/nova" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ranking" />
         <Stack.Screen name="rodada" />
+        <Stack.Screen name="time/[id]" />
+        <Stack.Screen name="jogador/[id]" />
         <Stack.Screen name="admin/posicoes" />
         <Stack.Screen name="admin/rodadas" />
         <Stack.Screen name="admin/participantes" />
