@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -81,6 +81,7 @@ export default function OverallRankingScreen() {
             me={item.team_id === teamId}
             points={item.total_points}
             sub={item.last_round_points === null ? 'sem rodada' : `rodada ${formatPoints(item.last_round_points)}`}
+            onPress={() => router.push({ pathname: '/time/[id]', params: { id: String(item.team_id), nome: item.team_name } })}
           />
         )}
         ListFooterComponent={

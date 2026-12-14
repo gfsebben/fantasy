@@ -14,7 +14,7 @@ import { Notice } from '@/components/Notice';
 import { RankRow } from '@/components/RankRow';
 import { Sheet, type SheetAction } from '@/components/Sheet';
 import { TextField } from '@/components/TextField';
-import { monthChip, monthLabel, periodNote, periodRowSub, RANKING_PERIODS, type RankingPeriod } from '@/domain/ranking-periods';
+import { monthChip, monthLabel, periodNote, periodRowSub, RANKING_PERIODS, type RankingPeriod, withLivePoints } from '@/domain/ranking-periods';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { inviteUrl, shareInvite } from '@/lib/invite-link';
@@ -152,12 +152,18 @@ export default function LeagueScreen() {
     setSheet({ title: league.name, actions });
   }
 
+  function openTeam(row: LeaguePeriodRow) {
+    router.push({ pathname: '/time/[id]', params: { id: String(row.team_id), nome: row.team_name } });
+  }
+
+  // Tocar num time abre a escalação dele; o dono da liga também pode remover o participante.
   function openMember(row: LeaguePeriodRow) {
-    if (!isOwner || row.user_id === userId || !league) return;
+    if (!isOwner || row.user_id === userId || !league) return openTeam(row);
     setSheet({
       title: row.team_name,
       subtitle: row.display_name ?? undefined,
       actions: [
+        { label: 'Ver o time', onPress: () => openTeam(row) },
         {
           label: 'Remover da liga',
           tone: 'danger',
@@ -181,6 +187,7 @@ export default function LeagueScreen() {
 
   if (loading) return <Loading label="Carregando a liga" />;
 
+  const shown = withLivePoints(rows, period);
   const roundNumber = rows.find((r) => r.round_number !== null)?.round_number ?? null;
   const note = period === 'month' && months.length === 0
     ? 'Nenhuma rodada consolidada ainda. O ranking do mês aparece depois da primeira.'
@@ -280,7 +287,7 @@ export default function LeagueScreen() {
   return (
     <View style={styles.flex}>
       <FlatList
-        data={rows}
+        data={shown}
         keyExtractor={(r) => String(r.team_id)}
         ListHeaderComponent={header}
         refreshControl={
@@ -301,9 +308,9 @@ export default function LeagueScreen() {
           <RankRow
             row={item}
             me={item.user_id === userId}
-            points={item.points}
+            points={item.shown_points}
             sub={periodRowSub(item, period)}
-            onPress={isOwner && item.user_id !== userId ? () => openMember(item) : undefined}
+            onPress={() => openMember(item)}
           />
         )}
       />

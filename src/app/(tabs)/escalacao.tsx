@@ -21,8 +21,9 @@ import { useGameState } from '@/lib/game-state';
 import { useRoundMatches } from '@/lib/use-round-matches';
 import { useLineupStore, type LineupPlayer } from '@/lib/lineup-store';
 import { enablePush, getPushStatus } from '@/lib/push';
-import { supabase } from '@/lib/supabase';
 import { useLiveRefresh } from '@/lib/use-live-refresh';
+import { fetchTeamRound, useScoutNames, type RoundPlayer } from '@/lib/team-round';
+import { formatScoutDetail, isDimmed, PLAY_STATE_LABEL } from '@/domain/player-round';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
 
@@ -38,24 +39,21 @@ export default function LineupScreen() {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [saving, setSaving] = useState(false);
-  const [points, setPoints] = useState<Map<number, number>>(new Map());
+  const [round, setRound] = useState<Map<number, RoundPlayer>>(new Map());
 
   const marketOpen = status?.marketOpen ?? false;
   const balance = Number(state?.team?.balance ?? 0);
   const cost = draftCost(store.draft, store.players, store.config);
   const roundId = state?.round?.id;
+  const teamId = state?.team?.id;
+  const scoutNames = useScoutNames(state?.season?.id);
 
-  // Mercado fechado: mostra a pontuação (parcial ou final) de cada jogador escalado.
+  // Mercado fechado: pontos (parcial ou final), scouts e situação de cada escalado.
   const loadPoints = useCallback(async () => {
-    const ids = [...store.draft.starters, ...store.draft.bench];
-    if (marketOpen || !roundId || ids.length === 0) return;
-    const { data } = await supabase
-      .from('player_round_scores')
-      .select('player_id, points')
-      .eq('round_id', roundId)
-      .in('player_id', ids);
-    setPoints(new Map((data ?? []).map((r) => [r.player_id as number, Number(r.points)])));
-  }, [marketOpen, roundId, store.draft.starters, store.draft.bench]);
+    if (marketOpen || !roundId || !teamId) return;
+    const team = await fetchTeamRound(teamId, roundId);
+    setRound(new Map([...team.bench, ...team.lineup].map((p) => [p.playerId, p])));
+  }, [marketOpen, roundId, teamId]);
 
   // Rodada em andamento: os pontos de cada escalado atualizam sozinhos a cada 30 s (e puxando a tela).
   const roundLive = !marketOpen && state?.round?.status === 'market_closed';
@@ -93,8 +91,33 @@ export default function LineupScreen() {
     router.navigate({ pathname: '/mercado', params: { posicao: position, destino } });
   }
 
+  // Mercado fechado: tocar no jogador mostra o porquê da pontuação.
+  function openScore(playerId: number) {
+    const r = round.get(playerId);
+    const p = store.players.get(playerId);
+    if (!r && !p) return;
+    const name = r?.name ?? p?.name ?? '';
+    const lines = r?.scouts.map((i) => formatScoutDetail(i, scoutNames.get(i.code))) ?? [];
+    const head = r
+      ? `${r.points === null ? 'Sem pontos ainda' : `${formatPoints(r.points)} pts${r.isCaptain ? ' (capitão ×1,5)' : ''}`} · ${PLAY_STATE_LABEL[r.state]}`
+      : 'Sem pontos ainda';
+    const body =
+      r?.position === 'TEC'
+        ? 'Técnico pontua a média de quem jogou pelo clube.'
+        : lines.length
+          ? lines.join('\n')
+          : r && isDimmed(r.state)
+            ? 'Ainda sem scouts.'
+            : 'Nenhum scout que pontue.';
+    setSheet({
+      title: name,
+      subtitle: `${head}\n\n${body}`,
+      actions: [{ label: 'Ver estatísticas do jogador', onPress: () => router.push({ pathname: '/jogador/[id]', params: { id: String(playerId) } }) }],
+    });
+  }
+
   function openStarter(slot: Slot) {
-    if (!marketOpen) return;
+    if (!marketOpen) return slot.player ? openScore(slot.player.id) : undefined;
     if (!slot.player) return goMarket(slot.position, 'titular');
     const p = slot.player;
     const actions: SheetAction[] = [];
@@ -117,8 +140,8 @@ export default function LineupScreen() {
   }
 
   function openBench(position: Exclude<Position, 'TEC'>) {
-    if (!marketOpen) return;
     const p = bench[position];
+    if (!marketOpen) return p ? openScore(p.id) : undefined;
     if (!p) return goMarket(position, 'banco');
     setSheet({
       title: p.name,
@@ -233,6 +256,23 @@ export default function LineupScreen() {
     }
   }
 
+  function confirmSell() {
+    setSheet({
+      title: 'Vender o time inteiro?',
+      subtitle: `Saem titulares, técnico e banco, e ${formatGinga(cost)} voltam ao saldo, pelos preços desta rodada. A escalação salva continua valendo até você salvar a nova.`,
+      actions: [
+        {
+          label: 'Vender time',
+          tone: 'danger',
+          onPress: () => {
+            store.sellAll();
+            setFeedback({ text: `Time vendido: ${formatGinga(cost)} de volta ao saldo.`, tone: 'ok' });
+          },
+        },
+      ],
+    });
+  }
+
   const formationButton = (
     <Pressable
       accessibilityRole="button"
@@ -294,6 +334,18 @@ export default function LineupScreen() {
 
         <View style={styles.pitch}>
           <PitchLines />
+          {marketOpen && store.draft.starters.length + store.draft.bench.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Vender o time inteiro"
+              hitSlop={8}
+              onPress={confirmSell}
+              style={styles.sell}
+            >
+              <Icon name="sell" size={16} color={colors.text} />
+              <Text style={styles.sellText}>Vender time</Text>
+            </Pressable>
+          ) : null}
           {rows.map((row, i) => (
             <View key={i} style={styles.pitchRow}>
               {row.map((slot) => (
@@ -301,7 +353,7 @@ export default function LineupScreen() {
                   key={slot.key}
                   slot={slot}
                   captain={slot.player?.id === store.draft.captainId}
-                  points={slot.player ? points.get(slot.player.id) : undefined}
+                  score={slot.player ? round.get(slot.player.id) : undefined}
                   fixture={fixtureOf(slot.player?.market.club_id)}
                   editable={marketOpen}
                   onPress={() => openStarter(slot)}
@@ -315,7 +367,7 @@ export default function LineupScreen() {
           accessibilityRole="button"
           accessibilityLabel={tec ? `Técnico ${tec.name}` : 'Escolher técnico'}
           onPress={() => openStarter({ position: 'TEC', player: tec, key: 'TEC0' })}
-          style={styles.coach}
+          style={[styles.coach, tec && round.has(tec.id) && isDimmed(round.get(tec.id)!.state) && { opacity: 0.5 }]}
         >
           {tec ? (
             <PlayerAvatar
@@ -335,7 +387,7 @@ export default function LineupScreen() {
             <Text style={styles.coachName}>{tec ? tec.name : 'Escolher técnico'}</Text>
           </View>
           <Text style={styles.coachPrice}>
-            {tec ? (points.has(tec.id) ? `${formatPoints(points.get(tec.id)!)} pts` : formatGinga(tec.price)) : ''}
+            {tec ? (round.get(tec.id)?.points != null ? `${formatPoints(round.get(tec.id)!.points!)} pts` : marketOpen ? formatGinga(tec.price) : '—') : ''}
           </Text>
         </Pressable>
 
@@ -345,13 +397,14 @@ export default function LineupScreen() {
             {OUTFIELD_POSITIONS.map((pos) => {
               const p = bench[pos];
               const luxury = p && p.id === store.draft.luxuryId;
+              const r = p ? round.get(p.id) : undefined;
               return (
                 <Pressable
                   key={pos}
                   accessibilityRole="button"
                   accessibilityLabel={p ? `Reserva ${POSITION_NAMES[pos].one}: ${p.name}${luxury ? ', reserva de luxo' : ''}` : `Escolher reserva ${POSITION_NAMES[pos].one}`}
                   onPress={() => openBench(pos)}
-                  style={styles.benchCell}
+                  style={[styles.benchCell, r && isDimmed(r.state) && { opacity: 0.45 }]}
                 >
                   <View>
                     {p ? (
@@ -378,7 +431,7 @@ export default function LineupScreen() {
                     {p ? p.name : pos}
                   </Text>
                   <Text style={styles.benchPos}>
-                    {p ? (points.has(p.id) ? formatPoints(points.get(p.id)!) : `${pos} · ${opponentShort(fixtureOf(p.market.club_id))}`) : 'vazio'}
+                    {p ? (r?.points != null ? formatPoints(r.points) : `${pos} · ${opponentShort(fixtureOf(p.market.club_id))}`) : 'vazio'}
                   </Text>
                 </Pressable>
               );
@@ -411,29 +464,6 @@ export default function LineupScreen() {
             {store.dirty && store.hasSaved ? (
               <Button title="Desfazer mudanças" variant="ghost" onPress={store.discard} />
             ) : null}
-            {store.draft.starters.length + store.draft.bench.length > 0 ? (
-              <Button
-                title="Vender time"
-                variant="ghost"
-                onPress={() =>
-                  setSheet({
-                    title: 'Vender o time inteiro?',
-                    subtitle: `Saem titulares, técnico e banco, e ${formatGinga(cost)} voltam ao saldo, pelos preços desta rodada. A escalação salva continua valendo até você salvar a nova.`,
-                    actions: [
-                      {
-                        label: 'Vender time',
-                        tone: 'danger',
-                        onPress: () => {
-                          store.sellAll();
-                          setFeedback({ text: `Time vendido: ${formatGinga(cost)} de volta ao saldo.`, tone: 'ok' });
-                        },
-                      },
-                      { label: 'Cancelar', onPress: () => {} },
-                    ],
-                  })
-                }
-              />
-            ) : null}
           </View>
         ) : null}
       </ScrollView>
@@ -461,19 +491,22 @@ function PitchLines() {
 function PlayerChip({
   slot,
   captain,
-  points,
+  score,
   fixture,
   editable,
   onPress,
 }: {
   slot: Slot;
   captain: boolean;
-  points?: number;
+  score?: RoundPlayer;
   fixture?: ClubFixture;
   editable: boolean;
   onPress: () => void;
 }) {
   const p = slot.player;
+  // Quem ainda vai jogar mostra o adversário, não um 0,00.
+  const points = score && !(score.state === 'waiting' && !score.points) ? (score.points ?? undefined) : undefined;
+  const dim = score ? isDimmed(score.state) : false;
   return (
     <Pressable
       accessibilityRole="button"
@@ -482,9 +515,10 @@ function PlayerChip({
       }
       disabled={!editable && !p}
       onPress={onPress}
-      style={styles.chip}
+      style={[styles.chip, dim && { opacity: 0.5 }]}
     >
       <View>
+        {score?.state === 'playing' ? <View style={styles.liveDot} accessibilityLabel="em campo" /> : null}
         {p ? (
           <PlayerAvatar
             photoUrl={p.market.player_photo_url}
@@ -515,7 +549,7 @@ function PlayerChip({
           </Text>
         ) : null}
       </View>
-      {points !== undefined ? <Text style={styles.chipPoints}>{formatPoints(captain ? points * 1.5 : points)}</Text> : null}
+      {points !== undefined ? <Text style={styles.chipPoints}>{formatPoints(points)}</Text> : null}
     </Pressable>
   );
 }
@@ -621,4 +655,30 @@ const styles = StyleSheet.create({
   issues: { backgroundColor: colors.surfaceHighlight, borderRadius: radii.md, padding: spacing.md, gap: 4 },
   issue: { ...typography.caption, fontSize: 13, color: colors.text },
   actions: { gap: spacing.xs },
+  sell: {
+    position: 'absolute',
+    bottom: spacing.md,
+    right: spacing.md,
+    zIndex: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.accent,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+  },
+  sellText: { fontFamily: fonts.bodyBlack, fontSize: 12, color: colors.text },
+  liveDot: {
+    position: 'absolute',
+    top: -2,
+    left: -4,
+    zIndex: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.live,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
 });
