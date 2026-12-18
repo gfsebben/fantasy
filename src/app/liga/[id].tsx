@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -14,23 +14,16 @@ import { Notice } from '@/components/Notice';
 import { RankRow } from '@/components/RankRow';
 import { Sheet, type SheetAction } from '@/components/Sheet';
 import { TextField } from '@/components/TextField';
-import { formatPoints } from '@/domain/format';
+import { monthChip, monthLabel, periodNote, periodRowSub, RANKING_PERIODS, type RankingPeriod } from '@/domain/ranking-periods';
 import { useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { inviteUrl, shareInvite } from '@/lib/invite-link';
-import { leagueInitials, type LeagueRankingRow } from '@/lib/leagues';
+import { fetchLeagueMonths, fetchLeagueRanking, leagueInitials, type LeaguePeriodRow } from '@/lib/leagues';
 import { supabase } from '@/lib/supabase';
+import { updatedLabel, useLiveRefresh } from '@/lib/use-live-refresh';
 import { colors, fonts, radii, spacing, typography } from '@/theme/theme';
 
 type League = { id: number; name: string; owner_id: string };
-type Mode = 'season' | 'round';
-
-function rowSub(item: LeagueRankingRow, mode: Mode): string {
-  if (mode === 'round') return `total ${formatPoints(item.total_points)}`;
-  const since = item.from_round_number && item.from_round_number > 1 ? ` · desde a rodada ${item.from_round_number}` : '';
-  return (item.last_round_points === null ? 'sem rodada' : `rodada ${formatPoints(item.last_round_points)}`) + since;
-}
-
 export default function LeagueScreen() {
   const { id, nova } = useLocalSearchParams<{ id: string; nova?: string }>();
   const leagueId = Number(id);
@@ -40,12 +33,13 @@ export default function LeagueScreen() {
 
   const [league, setLeague] = useState<League | null>(null);
   const [ownerName, setOwnerName] = useState<string | null>(null);
-  const [rows, setRows] = useState<LeagueRankingRow[]>([]);
+  const [rows, setRows] = useState<LeaguePeriodRow[]>([]);
   const [code, setCode] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>('season');
+  const [period, setPeriod] = useState<RankingPeriod>('season');
+  const [months, setMonths] = useState<string[]>([]);
+  const [month, setMonth] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [sheet, setSheet] = useState<{ title: string; subtitle?: string; actions: SheetAction[] } | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -54,30 +48,37 @@ export default function LeagueScreen() {
   const isOwner = league !== null && league.owner_id === userId;
 
   const load = useCallback(async () => {
-    const [l, r, c] = await Promise.all([
+    const [l, c, m] = await Promise.all([
       supabase.from('leagues').select('id, name, owner_id, profiles!leagues_owner_id_fkey(display_name)').eq('id', leagueId).maybeSingle(),
-      supabase.from('league_ranking').select('*').eq('league_id', leagueId).order('rank'),
       supabase.rpc('league_invite_code', { p_league_id: leagueId }),
+      fetchLeagueMonths(leagueId).catch(() => [] as string[]),
     ]);
     if (l.error || !l.data) {
       setError(l.error ? friendlyError(l.error) : 'Liga não encontrada ou você não participa mais dela.');
       setLoading(false);
       return;
     }
+    // Mês: o escolhido, se ainda existir; senão o mais recente com rodada consolidada.
+    const chosenMonth = month && m.includes(month) ? month : (m[0] ?? null);
+    setMonths(m);
+    if (chosenMonth !== month) setMonth(chosenMonth);
+    try {
+      // Sem rodada consolidada ainda, o mês corrente mostra todo mundo zerado.
+      setRows(await fetchLeagueRanking(leagueId, period, chosenMonth ?? new Date().toISOString().slice(0, 8) + '01'));
+      setError(null);
+    } catch (e) {
+      setError(friendlyError(e));
+    }
     setLeague({ id: l.data.id as number, name: l.data.name as string, owner_id: l.data.owner_id as string });
     const owner = l.data.profiles as unknown as { display_name: string } | null;
     setOwnerName(owner?.display_name || null);
-    setRows(((r.data ?? []) as LeagueRankingRow[]).map((x) => ({ ...x, total_points: Number(x.total_points), last_round_points: x.last_round_points === null ? null : Number(x.last_round_points) })));
     setCode((c.data as string | null) ?? null);
-    setError(null);
     setLoading(false);
-  }, [leagueId]);
+  }, [leagueId, period, month]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  // Rodada ao vivo: recarrega sozinho a cada 30 s com a tela aberta.
+  const live = rows.some((r) => r.round_live);
+  const { refreshing, onRefresh, updatedAt, refresh } = useLiveRefresh(load, live);
 
   // Liga recém-criada: já abre o compartilhamento para mandar no grupo.
   useEffect(() => {
@@ -103,7 +104,7 @@ export default function LeagueScreen() {
     const { error: e } = await fn();
     if (e) return setFeedback({ text: friendlyError(e), tone: 'error' });
     setFeedback({ text: ok, tone: 'ok' });
-    after ? after() : void load();
+    after ? after() : void refresh();
   }
 
   function openMenu() {
@@ -151,7 +152,7 @@ export default function LeagueScreen() {
     setSheet({ title: league.name, actions });
   }
 
-  function openMember(row: LeagueRankingRow) {
+  function openMember(row: LeaguePeriodRow) {
     if (!isOwner || row.user_id === userId || !league) return;
     setSheet({
       title: row.team_name,
@@ -180,22 +181,11 @@ export default function LeagueScreen() {
 
   if (loading) return <Loading label="Carregando a liga" />;
 
-  // Na aba Rodada, reordena pela última rodada consolidada.
-  const list =
-    mode === 'season'
-      ? rows
-      : [...rows]
-          .sort((a, b) => (b.last_round_points ?? -999) - (a.last_round_points ?? -999))
-          .map((r, i, all) => ({
-            ...r,
-            rank: i > 0 && all[i - 1]!.last_round_points === r.last_round_points ? -1 : i + 1,
-          }))
-          .map((r, i, all) => {
-            if (r.rank !== -1) return r;
-            let j = i;
-            while (j > 0 && all[j]!.rank === -1) j--;
-            return { ...r, rank: all[j]!.rank };
-          });
+  const roundNumber = rows.find((r) => r.round_number !== null)?.round_number ?? null;
+  const note = period === 'month' && months.length === 0
+    ? 'Nenhuma rodada consolidada ainda. O ranking do mês aparece depois da primeira.'
+    : periodNote(period, live, roundNumber);
+  const updated = updatedLabel(updatedAt, live);
 
   const header = (
     <View>
@@ -260,40 +250,59 @@ export default function LeagueScreen() {
         </View>
       ) : null}
 
-      <View style={styles.tabs} accessibilityRole="tablist">
-        <Chip label="Campeonato" selected={mode === 'season'} onPress={() => setMode('season')} />
-        <Chip label="Última rodada" selected={mode === 'round'} onPress={() => setMode('round')} />
-      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+        {RANKING_PERIODS.map((p) => (
+          <Chip key={p.id} label={p.label} selected={period === p.id} onPress={() => setPeriod(p.id)} />
+        ))}
+      </ScrollView>
+      {period === 'month' && months.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+          {months.map((m) => (
+            <Chip
+              key={m}
+              label={monthChip(m)}
+              accessibilityLabel={monthLabel(m, true)}
+              selected={month === m}
+              onPress={() => setMonth(m)}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
+      {note ? (
+        <View style={styles.note}>
+          {live ? <View style={styles.liveDot} /> : null}
+          <Text style={styles.noteText}>{note}</Text>
+        </View>
+      ) : null}
     </View>
   );
 
   return (
     <View style={styles.flex}>
       <FlatList
-        data={list}
+        data={rows}
         keyExtractor={(r) => String(r.team_id)}
         ListHeaderComponent={header}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await load();
-              setRefreshing(false);
-            }}
+            onRefresh={onRefresh}
             tintColor={colors.brand}
           />
         }
         ListEmptyComponent={
-          error ? undefined : <Text style={styles.empty}>Ninguém com time nesta liga ainda. Mande o link!</Text>
+          error ? undefined : (
+            <Text style={styles.empty}>Ninguém com time nesta liga ainda. Mande o link!</Text>
+          )
         }
+        ListFooterComponent={updated ? <Text style={styles.updated}>{updated}</Text> : undefined}
         contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
         renderItem={({ item }) => (
           <RankRow
             row={item}
             me={item.user_id === userId}
-            points={mode === 'season' ? item.total_points : item.last_round_points}
-            sub={rowSub(item, mode)}
+            points={item.points}
+            sub={periodRowSub(item, period)}
             onPress={isOwner && item.user_id !== userId ? () => openMember(item) : undefined}
           />
         )}
@@ -365,6 +374,10 @@ const styles = StyleSheet.create({
   },
   shareText: { fontFamily: fonts.bodyBlack, fontSize: 14, color: colors.text },
   tabs: { flexDirection: 'row', gap: 6, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  note: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.live },
+  noteText: { ...typography.caption, color: colors.textMuted, flex: 1 },
+  updated: { ...typography.caption, color: colors.textMuted, textAlign: 'center', padding: spacing.lg },
   empty: { ...typography.body, color: colors.textMuted, textAlign: 'center', padding: spacing.xxl },
   rename: {
     position: 'absolute',

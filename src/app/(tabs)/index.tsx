@@ -12,6 +12,7 @@ import { useGameState } from '@/lib/game-state';
 import { fetchMyLeagues, type MyLeague } from '@/lib/leagues';
 import { useLineupStore } from '@/lib/lineup-store';
 import { supabase } from '@/lib/supabase';
+import { useLiveRefresh } from '@/lib/use-live-refresh';
 import { useRoundMatches } from '@/lib/use-round-matches';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, shadows, spacing, typography } from '@/theme/theme';
@@ -50,10 +51,11 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void loadScore();
       void loadLeagues();
-    }, [loadScore, loadLeagues]),
+    }, [loadLeagues]),
   );
+  // Parcial do time: atualiza sozinha a cada 30 s com a rodada em andamento.
+  useLiveRefresh(loadScore, state?.round?.status === 'market_closed' && score?.status !== 'final');
 
   async function onRefresh() {
     setRefreshing(true);
