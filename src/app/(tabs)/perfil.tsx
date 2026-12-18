@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Button } from '@/components/Button';
@@ -9,6 +9,7 @@ import { TextField } from '@/components/TextField';
 import { deleteAccount, signOut, useAuth } from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { useGameState } from '@/lib/game-state';
+import { useOfficialImages } from '@/lib/official-images';
 import { enablePush, getPushStatus, type PushStatus } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, radii, spacing, typography } from '@/theme/theme';
@@ -23,6 +24,19 @@ export default function ProfileScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [push, setPush] = useState<PushStatus | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const officialImages = useOfficialImages();
+  const [imagesBusy, setImagesBusy] = useState(false);
+
+  async function toggleImages(enabled: boolean) {
+    setImagesBusy(true);
+    const { error } = await supabase.rpc('admin_set_official_images', { p_enabled: enabled });
+    if (error) setMessage({ text: friendlyError(error), tone: 'error' });
+    else {
+      await refresh();
+      setMessage({ text: enabled ? 'Escudos e fotos ligados para todos.' : 'Escudos e fotos desligados: todos veem sigla e cor.', tone: 'info' });
+    }
+    setImagesBusy(false);
+  }
 
   useEffect(() => {
     void getPushStatus().then(setPush);
@@ -124,6 +138,19 @@ export default function ProfileScreen() {
             <Link href="/admin/posicoes" style={styles.link}>
               Jogadores sem posição
             </Link>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.text, { color: colors.text, fontFamily: fonts.bodyBold }]}>Escudos e fotos dos jogadores</Text>
+                <Text style={styles.text}>Desligado, o app mostra só a sigla e a cor dos clubes, para todos.</Text>
+              </View>
+              <Switch
+                accessibilityLabel="Mostrar escudos e fotos dos jogadores"
+                value={officialImages}
+                disabled={imagesBusy}
+                onValueChange={(v) => void toggleImages(v)}
+                trackColor={{ true: colors.brand, false: colors.borderStrong }}
+              />
+            </View>
           </View>
         ) : null}
 
@@ -172,5 +199,6 @@ const styles = StyleSheet.create({
   },
   overline: { ...typography.overline, color: colors.textMuted },
   text: { ...typography.body, fontSize: 14, color: colors.textMuted },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm },
   link: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.brand, textDecorationLine: 'underline', paddingVertical: spacing.xs },
 });

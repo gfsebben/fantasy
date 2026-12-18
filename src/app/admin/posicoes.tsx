@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Chip } from '@/components/Chip';
-import { ClubBadge } from '@/components/ClubBadge';
+import { PlayerAvatar } from '@/components/ClubBadge';
 import { FeedbackBar, type Feedback } from '@/components/FeedbackBar';
 import { Loading } from '@/components/Loading';
 import { POSITIONS, type Position } from '@/domain/formations';
@@ -20,7 +20,8 @@ type Row = {
   display_name: string;
   name: string;
   sportmonks_position_id: number | null;
-  clubs: { code: string; primary_color: string | null; secondary_color: string | null } | null;
+  photo_url: string | null;
+  clubs: { code: string; primary_color: string | null; secondary_color: string | null; logo_url: string | null } | null;
 };
 
 // Posição geral da Sportmonks, para ajudar a escolher (1 goleiro, 2 defensor, 3 meio, 4 atacante).
@@ -37,7 +38,7 @@ export default function AdminPositionsScreen() {
     if (!admin.data) return;
     const { data, error } = await supabase
       .from('players')
-      .select('id, display_name, name, sportmonks_position_id, clubs(code, primary_color, secondary_color)')
+      .select('id, display_name, name, sportmonks_position_id, photo_url, clubs(code, primary_color, secondary_color, logo_url)')
       .is('position', null)
       .eq('is_active', true)
       .order('club_id')
@@ -79,7 +80,14 @@ export default function AdminPositionsScreen() {
           renderItem={({ item }) => (
             <View style={styles.row}>
               <View style={styles.head}>
-                <ClubBadge code={item.clubs?.code} primary={item.clubs?.primary_color} secondary={item.clubs?.secondary_color} size={34} />
+                <PlayerAvatar
+                  photoUrl={item.photo_url}
+                  code={item.clubs?.code}
+                  primary={item.clubs?.primary_color}
+                  secondary={item.clubs?.secondary_color}
+                  logoUrl={item.clubs?.logo_url}
+                  size={34}
+                />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>{item.display_name}</Text>
                   <Text style={styles.sub}>

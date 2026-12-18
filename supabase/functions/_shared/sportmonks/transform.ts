@@ -69,6 +69,18 @@ export interface ClubRow {
   name: string;
   short_name: string;
   code: string;
+  logo_url: string | null;
+}
+
+/**
+ * URL de imagem da Sportmonks (image_path) que vale mostrar: https e não o placeholder genérico
+ * (a Sportmonks devolve ".../placeholder.png" quando não tem a foto). Nulo = app usa sigla + cor.
+ */
+export function imageUrl(raw: string | null | undefined): string | null {
+  const url = (raw ?? '').trim();
+  if (!/^https:\/\/\S+$/i.test(url)) return null;
+  if (/placeholder/i.test(url)) return null;
+  return url;
 }
 
 /** Sigla de 3 letras maiúsculas sem acento (constraint clubs.code). */
@@ -102,7 +114,7 @@ export function pickClubCode(team: SmTeam, taken: Set<string>): string {
 }
 
 export function clubFields(team: SmTeam): Omit<ClubRow, 'code'> {
-  return { sportmonks_team_id: team.id, name: team.name, short_name: team.name };
+  return { sportmonks_team_id: team.id, name: team.name, short_name: team.name, logo_url: imageUrl(team.image_path) };
 }
 
 export interface PlayerFields {
@@ -113,6 +125,7 @@ export interface PlayerFields {
   position: PlayerPosition | null;
   sportmonks_position_id: number | null;
   sportmonks_detailed_position_id: number | null;
+  photo_url: string | null;
 }
 
 function personNames(person: SmPerson | null | undefined, fallback: string): { name: string; display_name: string } {
@@ -136,6 +149,7 @@ export function playerFromSquad(entry: SmSquadEntry): PlayerFields {
     position: mapPosition(positionId, detailedId),
     sportmonks_position_id: positionId,
     sportmonks_detailed_position_id: detailedId,
+    photo_url: imageUrl(p?.image_path),
   };
 }
 
@@ -157,6 +171,7 @@ export function playersFromLineups(fixtures: readonly SmFixture[]): PlayerFields
         position: mapPosition(positionId, detailedId),
         sportmonks_position_id: positionId,
         sportmonks_detailed_position_id: detailedId,
+        photo_url: imageUrl(p?.image_path),
       });
     }
   }
@@ -168,6 +183,7 @@ export interface CoachFields {
   sportmonks_team_id: number;
   name: string;
   display_name: string;
+  photo_url: string | null;
 }
 
 /** Técnico principal ativo de cada clube (team.coaches, position_id 221). */
@@ -184,6 +200,7 @@ export function headCoaches(teams: readonly SmTeam[], today: string): CoachField
       sportmonks_coach_id: c.coach_id,
       sportmonks_team_id: team.id,
       ...personNames(c.coach, `Técnico ${c.coach_id}`),
+      photo_url: imageUrl(c.coach?.image_path),
     });
   }
   return out;

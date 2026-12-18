@@ -5,7 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Button } from '@/components/Button';
-import { ClubBadge } from '@/components/ClubBadge';
+import { PlayerAvatar } from '@/components/ClubBadge';
 import { FeedbackBar, type Feedback } from '@/components/FeedbackBar';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
@@ -306,7 +306,13 @@ export default function LineupScreen() {
           style={styles.coach}
         >
           {tec ? (
-            <ClubBadge code={tec.clubCode} primary={tec.market.club_primary_color} secondary={tec.market.club_secondary_color} />
+            <PlayerAvatar
+              photoUrl={tec.market.player_photo_url}
+              code={tec.clubCode}
+              primary={tec.market.club_primary_color}
+              secondary={tec.market.club_secondary_color}
+              logoUrl={tec.market.club_logo_url}
+            />
           ) : (
             <View style={styles.emptyBadge}>
               <Icon name="plus" size={18} color={colors.brand} />
@@ -337,7 +343,14 @@ export default function LineupScreen() {
                 >
                   <View>
                     {p ? (
-                      <ClubBadge code={p.clubCode} primary={p.market.club_primary_color} secondary={p.market.club_secondary_color} size={sizes.clubBadgeBench} />
+                      <PlayerAvatar
+                        photoUrl={p.market.player_photo_url}
+                        code={p.clubCode}
+                        primary={p.market.club_primary_color}
+                        secondary={p.market.club_secondary_color}
+                        logoUrl={p.market.club_logo_url}
+                        size={sizes.clubBadgeBench}
+                      />
                     ) : (
                       <View style={[styles.emptyBadge, { width: sizes.clubBadgeBench, height: sizes.clubBadgeBench }]}>
                         <Icon name="plus" size={16} color={colors.brand} />
@@ -461,7 +474,14 @@ function PlayerChip({
     >
       <View>
         {p ? (
-          <ClubBadge code={p.clubCode} primary={p.market.club_primary_color} secondary={p.market.club_secondary_color} size={sizes.clubBadgeLineup} />
+          <PlayerAvatar
+            photoUrl={p.market.player_photo_url}
+            code={p.clubCode}
+            primary={p.market.club_primary_color}
+            secondary={p.market.club_secondary_color}
+            logoUrl={p.market.club_logo_url}
+            size={sizes.clubBadgeLineup}
+          />
         ) : (
           <View style={[styles.emptySlot]}>
             <Icon name="plus" size={18} color={colors.textOnBrand} />

@@ -10,8 +10,8 @@ export type RoundMatch = {
   away_club_id: number;
   home_score: number | null;
   away_score: number | null;
-  home: { code: string; short_name: string | null } | null;
-  away: { code: string; short_name: string | null } | null;
+  home: { code: string; short_name: string | null; logo_url?: string | null } | null;
+  away: { code: string; short_name: string | null; logo_url?: string | null } | null;
 };
 
 export type ClubFixture = {

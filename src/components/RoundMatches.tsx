@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { ClubLogo } from '@/components/ClubBadge';
 import type { RoundMatch } from '@/domain/fixtures';
 import { formatDateTimeBR } from '@/domain/format';
 import { colors, fonts, spacing, typography } from '@/theme/theme';
@@ -14,7 +15,9 @@ export function RoundMatches({ matches }: { matches: readonly RoundMatch[] }) {
         return (
           <View key={m.id} style={styles.row}>
             <Text style={[styles.club, styles.home]}>{m.home?.code ?? '—'}</Text>
+            <ClubLogo url={m.home?.logo_url} />
             <Text style={styles.score}>{played ? `${m.home_score ?? 0} x ${m.away_score ?? 0}` : 'x'}</Text>
+            <ClubLogo url={m.away?.logo_url} />
             <Text style={styles.club}>{m.away?.code ?? '—'}</Text>
             <Text style={[styles.when, m.status === 'live' && { color: colors.live }]} numberOfLines={1}>
               {m.status === 'live'

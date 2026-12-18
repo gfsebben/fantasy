@@ -33,6 +33,8 @@ export interface SmTeam {
   id: number;
   name: string;
   short_code?: string | null;
+  /** Escudo no CDN da Sportmonks. */
+  image_path?: string | null;
   coaches?: SmTeamCoach[];
 }
 
@@ -43,6 +45,8 @@ export interface SmPerson {
   common_name?: string | null;
   position_id?: number | null;
   detailed_position_id?: number | null;
+  /** Foto no CDN da Sportmonks (ou o placeholder genérico, quando não há foto). */
+  image_path?: string | null;
 }
 
 /** Item de /football/squads/seasons/{season}/teams/{team}. */
@@ -57,6 +61,8 @@ export interface SmSquadEntry {
 export interface SmParticipant {
   id: number;
   name?: string;
+  short_code?: string | null;
+  image_path?: string | null;
   meta?: { location?: 'home' | 'away' | null } | null;
 }
 

@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Chip } from '@/components/Chip';
-import { ClubBadge } from '@/components/ClubBadge';
+import { ClubLogo, PlayerAvatar } from '@/components/ClubBadge';
 import { Loading } from '@/components/Loading';
 import { Notice } from '@/components/Notice';
 import { formatDateTimeBR, formatPoints } from '@/domain/format';
@@ -26,7 +26,12 @@ type Entry = {
   points: number;
 };
 
-type PlayerInfo = { id: number; display_name: string; clubs: { code: string; primary_color: string | null; secondary_color: string | null } | null };
+type PlayerInfo = {
+  id: number;
+  display_name: string;
+  photo_url: string | null;
+  clubs: { code: string; primary_color: string | null; secondary_color: string | null; logo_url: string | null } | null;
+};
 
 type Match = {
   id: number;
@@ -35,8 +40,8 @@ type Match = {
   home_score: number | null;
   away_score: number | null;
   stats_status: 'partial' | 'final';
-  home: { code: string; short_name: string } | null;
-  away: { code: string; short_name: string } | null;
+  home: { code: string; short_name: string; logo_url: string | null } | null;
+  away: { code: string; short_name: string; logo_url: string | null } | null;
 };
 
 const REFRESH_MS = 60_000;
@@ -60,7 +65,7 @@ export default function LiveRoundScreen() {
       supabase.from('team_round_scores').select('points, status, entries').eq('team_id', teamId).eq('round_id', round.id).maybeSingle(),
       supabase
         .from('matches')
-        .select('id, status, kickoff_at, home_score, away_score, stats_status, home:clubs!matches_home_club_id_fkey(code, short_name), away:clubs!matches_away_club_id_fkey(code, short_name)')
+        .select('id, status, kickoff_at, home_score, away_score, stats_status, home:clubs!matches_home_club_id_fkey(code, short_name, logo_url), away:clubs!matches_away_club_id_fkey(code, short_name, logo_url)')
         .eq('round_id', round.id)
         .order('kickoff_at'),
     ]);
@@ -69,7 +74,7 @@ export default function LiveRoundScreen() {
     setMatches((m.data ?? []) as unknown as Match[]);
     const ids = [...new Set(entries.flatMap((e) => [e.player_id, e.replaced_player_id]).filter((x): x is number => x !== null))];
     if (ids.length) {
-      const p = await supabase.from('players').select('id, display_name, clubs(code, primary_color, secondary_color)').in('id', ids);
+      const p = await supabase.from('players').select('id, display_name, photo_url, clubs(code, primary_color, secondary_color, logo_url)').in('id', ids);
       setPlayers(new Map(((p.data ?? []) as unknown as PlayerInfo[]).map((x) => [x.id, x])));
     }
     setUpdatedAt(new Date());
@@ -146,7 +151,14 @@ export default function LiveRoundScreen() {
                       : POSITION_NAMES[e.position]?.one ?? e.position;
               return (
                 <View key={`${e.player_id}-${e.role}`} style={styles.row}>
-                  <ClubBadge code={p?.clubs?.code} primary={p?.clubs?.primary_color} secondary={p?.clubs?.secondary_color} size={34} />
+                  <PlayerAvatar
+                    photoUrl={p?.photo_url}
+                    code={p?.clubs?.code}
+                    primary={p?.clubs?.primary_color}
+                    secondary={p?.clubs?.secondary_color}
+                    logoUrl={p?.clubs?.logo_url}
+                    size={34}
+                  />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.name} numberOfLines={1}>
                       {p?.display_name ?? `Jogador ${e.player_id}`}
@@ -172,11 +184,13 @@ export default function LiveRoundScreen() {
             matches.map((m) => (
               <View key={m.id} style={styles.match}>
                 <Text style={styles.club}>{m.home?.code ?? '—'}</Text>
+                <ClubLogo url={m.home?.logo_url} size={20} />
                 <Text style={styles.score}>
                   {m.status === 'scheduled' || m.status === 'postponed' || m.status === 'cancelled'
                     ? '×'
                     : `${m.home_score ?? 0}  ×  ${m.away_score ?? 0}`}
                 </Text>
+                <ClubLogo url={m.away?.logo_url} size={20} />
                 <Text style={styles.club}>{m.away?.code ?? '—'}</Text>
                 <Text style={[styles.status, m.status === 'live' && { color: colors.live }]}>
                   {m.status === 'live'

@@ -84,6 +84,6 @@ describe('headCoaches', () => {
       ],
       '2026-06-01',
     );
-    expect(coaches).toEqual([{ sportmonks_coach_id: 11, sportmonks_team_id: 1, name: 'Novo', display_name: 'Novo' }]);
+    expect(coaches).toEqual([{ sportmonks_coach_id: 11, sportmonks_team_id: 1, name: 'Novo', display_name: 'Novo', photo_url: null }]);
   });
 });
