@@ -35,6 +35,8 @@ insert into auth.users (id, raw_user_meta_data) values
   ('22222222-2222-2222-2222-222222222222', '{"name":"Bia"}'),
   ('33333333-3333-3333-3333-333333333333', '{}');
 insert into public.clubs (name, short_name, code) values ('Clube A', 'A', 'AAA');
+-- Saldo inicial fixo no teste (a temporada real usa G$ 125, migração do motor).
+update public.seasons set initial_balance = 100 where id = 1;
 
 -- ids 1..17: GOL 1,2 | LAT 3,4,5 | ZAG 6,7,8 | MEI 9,10,11,12 | ATA 13,14,15,16 | TEC 17
 insert into public.players (name, display_name, position, position_source, club_id)

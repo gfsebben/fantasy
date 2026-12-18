@@ -16,6 +16,9 @@ export function friendlyError(error: unknown): string {
   if (/rate limit|too many|security purposes/i.test(msg)) {
     return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.';
   }
+  if (/Invalid login credentials/i.test(msg)) {
+    return 'Usuário ou senha incorretos.';
+  }
   if (/invalid.*email|Unable to validate email/i.test(msg)) {
     return 'Confira o e-mail digitado.';
   }

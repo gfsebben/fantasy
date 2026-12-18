@@ -24,6 +24,7 @@ npm start                     # app (Expo)
 | `npm test` | Vitest (regras de jogo e código puro) |
 | `npm run db:reset` | Recria o banco local a partir das migrações |
 | `npm run simulate -- --data <pasta>` | Roda a temporada inteira com os JSONs de jogos da Sportmonks (`<pasta>/fixtures/*.json`) e gera o relatório de calibração (`--out relatorio.md`, `--sg-min-minutes N`) |
+| `npm run deploy:test` | Sobe o ambiente de testes (Supabase + versão web pública no EAS Hosting). Ver `docs/deploy-testes.md` |
 | `npm run db:test:plain` | Aplica as migrações num Postgres comum (sem Docker) e roda as verificações de RLS e da trava de mercado. Use `DATABASE_URL=...` |
 
 ## Estrutura

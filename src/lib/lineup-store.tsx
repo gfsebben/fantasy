@@ -12,6 +12,7 @@ import {
   toggleLuxury,
   toSaveLineupArgs,
   validateDraft,
+  withinBudget,
   type Draft,
   type DraftPlayer,
   type DraftResult,
@@ -180,13 +181,18 @@ export function LineupStoreProvider({ children }: { children: ReactNode }) {
     hasSaved: saved !== null,
     issues,
     reload,
+    // Não deixa contratar além do patrimônio: melhor avisar na hora do que no fim da escalação.
     addStarter: (id) => {
       const p = players.get(id);
-      return p ? apply((d) => addStarter(d, p, players)) : 'Jogador indisponível nesta rodada.';
+      return p
+        ? apply((d) => withinBudget(d, addStarter(d, p, players), p, players, balance, config))
+        : 'Jogador indisponível nesta rodada.';
     },
     setBench: (id) => {
       const p = players.get(id);
-      return p ? apply((d) => setBench(d, p, players)) : 'Jogador indisponível nesta rodada.';
+      return p
+        ? apply((d) => withinBudget(d, setBench(d, p, players), p, players, balance, config))
+        : 'Jogador indisponível nesta rodada.';
     },
     remove: (id) => setDraft((d) => removePlayer(d, id)),
     setCaptain: (id) => {

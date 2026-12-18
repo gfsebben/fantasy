@@ -19,6 +19,8 @@ export type IconName =
   | 'check'
   | 'star'
   | 'chevron'
+  | 'chevron-up'
+  | 'chevron-down'
   | 'trophy'
   | 'mail';
 
@@ -67,6 +69,8 @@ export function Icon({ name, size = 24, color = colors.text, strokeWidth = 2 }: 
       {name === 'minus' && <Path d="M5 12h14" {...common} />}
       {name === 'back' && <Path d="M15 5l-7 7 7 7" {...common} />}
       {name === 'chevron' && <Path d="M9 5l7 7-7 7" {...common} />}
+      {name === 'chevron-up' && <Path d="M5 15l7-7 7 7" {...common} />}
+      {name === 'chevron-down' && <Path d="M5 9l7 7 7-7" {...common} />}
       {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...common} />}
       {name === 'check' && <Path d="M5 12l5 5 9-10" {...common} />}
       {name === 'share' && (

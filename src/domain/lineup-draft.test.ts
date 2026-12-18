@@ -14,6 +14,7 @@ import {
   toggleLuxury,
   toSaveLineupArgs,
   validateDraft,
+  withinBudget,
   type Draft,
   type DraftPlayer,
 } from './lineup-draft';
@@ -171,5 +172,39 @@ describe('rascunho da escalação', () => {
       p_captain: 13,
       p_luxury: 12,
     });
+  });
+});
+
+describe('saldo na hora de contratar', () => {
+  const ten = [1, 3, 4, 6, 7, 9, 10, 11, 13, 14]; // 10 titulares a G$ 8 = G$ 80
+
+  it('barra o titular que passa do patrimônio e diz quanto falta', () => {
+    const d = build(ten);
+    const r = withinBudget(d, addStarter(d, P(15), players), P(15), players, 85);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('faltam G$ 3,00');
+  });
+
+  it('deixa contratar quando cabe exatamente', () => {
+    const d = build(ten);
+    expect(withinBudget(d, addStarter(d, P(15), players), P(15), players, 88).ok).toBe(true);
+  });
+
+  it('banco pago também conta, e trocar reserva por outro mais barato sempre pode', () => {
+    let d = build(ten);
+    const r1 = withinBudget(d, setBench(d, P(16), players), P(16), players, 85); // ATA reserva G$ 9
+    expect(r1.ok).toBe(false);
+    const r2 = setBench(d, P(16), players);
+    if (!r2.ok) throw new Error(r2.error);
+    d = r2.draft; // já acima do saldo (ex.: preço subiu)
+    const r3 = withinBudget(d, setBench(d, P(15), players), P(15), players, 85); // troca por G$ 8
+    expect(r3.ok).toBe(true);
+  });
+
+  it('não muda o erro de regra (sem vaga) para erro de saldo', () => {
+    const d = build([...ten, 15]);
+    const r = withinBudget(d, addStarter(d, P(16), players), P(16), players, 0);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('Sem vaga');
   });
 });

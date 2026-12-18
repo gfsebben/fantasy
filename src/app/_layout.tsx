@@ -87,6 +87,11 @@ function RootNavigator() {
         <Stack.Screen name="liga/[id]" />
         <Stack.Screen name="liga/nova" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ranking" />
+        <Stack.Screen name="rodada" />
+        <Stack.Screen name="admin/posicoes" />
+        <Stack.Screen name="admin/rodadas" />
+        <Stack.Screen name="admin/participantes" />
+        <Stack.Screen name="regras" />
       </Stack.Protected>
 
       {/* Abertas: link de convite e política de privacidade (a loja exige acesso sem login) */}

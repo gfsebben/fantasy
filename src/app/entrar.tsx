@@ -9,7 +9,14 @@ import { Button } from '@/components/Button';
 import { Logo } from '@/components/Logo';
 import { Notice } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
-import { isAppleSignInAvailable, sendEmailCode, signInWithApple, signInWithGoogle } from '@/lib/auth';
+import {
+  isAppleSignInAvailable,
+  sendEmailCode,
+  signInWithApple,
+  signInWithGoogle,
+  signInWithTestPassword,
+  TEST_LOGIN_ENABLED,
+} from '@/lib/auth';
 import { friendlyError } from '@/lib/errors';
 import { colors, fonts, radii, spacing, typography } from '@/theme/theme';
 
@@ -18,7 +25,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState<'google' | 'apple' | 'email' | null>(null);
+  const [busy, setBusy] = useState<'google' | 'apple' | 'email' | 'password' | null>(null);
+  const [testUser, setTestUser] = useState('');
+  const [testPassword, setTestPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
 
@@ -31,6 +40,19 @@ export default function SignInScreen() {
     setBusy(kind);
     try {
       await fn();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onTestPassword() {
+    if (!testUser.trim() || !testPassword) return setError('Preencha usuário e senha.');
+    setError(null);
+    setBusy('password');
+    try {
+      await signInWithTestPassword(testUser, testPassword);
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -120,6 +142,40 @@ export default function SignInScreen() {
             disabled={busy !== null}
             onPress={onEmail}
           />
+
+          {TEST_LOGIN_ENABLED ? (
+            <>
+              <View style={styles.divider}>
+                <View style={styles.line} />
+                <Text style={styles.or}>ambiente de testes</Text>
+                <View style={styles.line} />
+              </View>
+              <TextField
+                label="E-mail ou usuário"
+                value={testUser}
+                onChangeText={setTestUser}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="username"
+              />
+              <TextField
+                label="Senha"
+                value={testPassword}
+                onChangeText={setTestPassword}
+                secureTextEntry
+                autoComplete="current-password"
+                returnKeyType="go"
+                onSubmitEditing={onTestPassword}
+              />
+              <Button
+                title="Entrar com senha"
+                variant="outline"
+                loading={busy === 'password'}
+                disabled={busy !== null}
+                onPress={onTestPassword}
+              />
+            </>
+          ) : null}
 
           <Text style={styles.legal}>
             Ao entrar, você concorda com a{' '}

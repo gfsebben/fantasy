@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -9,13 +9,16 @@ import { FeedbackBar, type Feedback } from '@/components/FeedbackBar';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/Loading';
 import { Notice } from '@/components/Notice';
+import { RoundMatches } from '@/components/RoundMatches';
+import { fixtureLabel, type ClubFixture } from '@/domain/fixtures';
 import { formatGinga, formatNumber, formatVariation } from '@/domain/format';
 import { POSITIONS, type Position } from '@/domain/formations';
-import { draftCost, POSITION_NAMES } from '@/domain/lineup-draft';
+import { draftCost, openSlots, POSITION_NAMES } from '@/domain/lineup-draft';
 import { friendlyError } from '@/lib/errors';
 import { useGameState } from '@/lib/game-state';
 import { useLineupStore } from '@/lib/lineup-store';
 import type { MarketPlayer } from '@/lib/types';
+import { useRoundMatches } from '@/lib/use-round-matches';
 import { useRoundStatus } from '@/lib/use-round-status';
 import { colors, fonts, radii, sizes, spacing, typography } from '@/theme/theme';
 
@@ -42,6 +45,8 @@ export default function MarketScreen() {
   const [toBench, setToBench] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [showMatches, setShowMatches] = useState(false);
+  const roundMatches = useRoundMatches(state?.round?.id);
 
   // Vindo da escalação (vaga vazia): filtra a posição e escolhe titular ou banco.
   useEffect(() => {
@@ -70,16 +75,33 @@ export default function MarketScreen() {
     return [...filtered].sort(by[sort]);
   }, [store.marketList, query, position, sort]);
 
+  // Veio do campinho: depois de preencher a vaga (ou todas as vagas da posição), volta para a escalação.
+  const fromLineup = Boolean(params.posicao);
+  function backToLineup() {
+    router.setParams({ posicao: undefined, destino: undefined });
+    setPosition(null);
+    setToBench(false);
+    setFeedback(null);
+    router.navigate('/escalacao');
+  }
+
   function hire(m: MarketPlayer) {
     const name = m.display_name;
     if (toBench) {
       const err = store.setBench(m.player_id);
+      if (!err && fromLineup) return backToLineup();
       setFeedback(err ? { text: err, tone: 'error' } : { text: `${name} foi para o banco.`, tone: 'ok' });
       return;
     }
+    const lastSlot = openSlots(store.draft, store.players)[m.position] === 1;
     const err = store.addStarter(m.player_id);
     if (!err) {
-      setFeedback({ text: `${name} escalado.`, tone: 'ok' });
+      if (fromLineup && lastSlot) return backToLineup();
+      const left = openSlots(store.draft, store.players)[m.position] - 1;
+      setFeedback({
+        text: fromLineup && left > 0 ? `${name} escalado. Falta${left > 1 ? 'm' : ''} ${left}.` : `${name} escalado.`,
+        tone: 'ok',
+      });
       return;
     }
     // Sem vaga de titular: oferece o banco (técnico não tem banco).
@@ -101,7 +123,7 @@ export default function MarketScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await store.reload();
+    await Promise.all([store.reload(), roundMatches.reload()]);
     setRefreshing(false);
   }
 
@@ -162,6 +184,18 @@ export default function MarketScreen() {
             <Text style={styles.sort}>Ordenar: {sortLabel}</Text>
           </Pressable>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showMatches }}
+          onPress={() => setShowMatches((v) => !v)}
+          style={styles.matchesToggle}
+        >
+          <Text style={styles.matchesToggleText}>
+            {showMatches ? 'Esconder os jogos da rodada' : `Ver os jogos da rodada (${roundMatches.matches.length})`}
+          </Text>
+          <Icon name={showMatches ? 'chevron-up' : 'chevron-down'} size={18} color={colors.brand} />
+        </Pressable>
+        {showMatches ? <RoundMatches matches={roundMatches.matches} /> : null}
         {!marketOpen && status ? <Notice text="Mercado fechado. Você pode ver os preços, mas não escalar." /> : null}
         {toBench ? (
           <Pressable onPress={() => setToBench(false)} accessibilityRole="button">
@@ -193,6 +227,7 @@ export default function MarketScreen() {
           renderItem={({ item }) => (
             <PlayerRow
               player={item}
+              fixture={item.club_id ? roundMatches.byClub.get(item.club_id) : undefined}
               owned={store.draft.starters.includes(item.player_id) || store.draft.bench.includes(item.player_id)}
               onBench={store.draft.bench.includes(item.player_id)}
               disabled={!marketOpen}
@@ -212,6 +247,7 @@ export default function MarketScreen() {
 
 function PlayerRow({
   player,
+  fixture,
   owned,
   onBench,
   disabled,
@@ -219,6 +255,7 @@ function PlayerRow({
   onSell,
 }: {
   player: MarketPlayer;
+  fixture: ClubFixture | undefined;
   owned: boolean;
   onBench: boolean;
   disabled: boolean;
@@ -236,8 +273,11 @@ function PlayerRow({
           {player.display_name}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {player.position} · {avg} · {player.club_code ?? '—'}
+          {player.position} · {avg}
           {onBench ? ' · no banco' : ''}
+        </Text>
+        <Text style={styles.fixture} numberOfLines={1}>
+          {fixtureLabel(fixture)}
         </Text>
       </View>
       <View style={styles.priceBox}>
@@ -290,6 +330,9 @@ const styles = StyleSheet.create({
   pills: { gap: 6 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metaText: { ...typography.caption, color: colors.textMuted },
+  matchesToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
+  matchesToggleText: { ...typography.caption, fontFamily: fonts.bodySemi, color: colors.brand },
+  fixture: { ...typography.caption, color: colors.text },
   sort: { ...typography.caption, fontFamily: fonts.bodyBold, color: colors.brand },
   pad: { padding: spacing.lg },
   empty: { ...typography.body, color: colors.textMuted, textAlign: 'center', padding: spacing.xxl },
